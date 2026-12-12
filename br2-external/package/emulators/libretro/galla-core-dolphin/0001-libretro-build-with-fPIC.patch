@@ -1,0 +1,20 @@
+libretro: compile with -fPIC instead of -fpic
+
+LIBRETRO=ON adds -fpic after CMake's own -fPIC, so it wins. On AArch64 that
+limits the GOT to 32 KiB, and linking dolphin_libretro.so fails with
+"relocation truncated to fit: R_AARCH64_LD64_GOTPAGE_LO15" /
+"too many GOT entries for -fpic".
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c98ef09a4c..d7b1739280 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -501,7 +501,7 @@ if(LIBRETRO)
+   set(USE_RETRO_ACHIEVEMENTS OFF CACHE BOOL "" FORCE)
+   set(USE_UPNP OFF CACHE BOOL "" FORCE)
+   add_definitions(-D__LIBRETRO__)
+-  check_and_add_flag(FPIC -fpic)
++  check_and_add_flag(FPIC -fPIC)
+   if(APPLE)
+     set(MACOS_CODE_SIGNING OFF CACHE BOOL "" FORCE)
+     set(USE_BUNDLED_MOLTENVK OFF CACHE BOOL "" FORCE)
