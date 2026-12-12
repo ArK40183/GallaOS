@@ -20,6 +20,7 @@ Libretro cores are in `br2-external/package/emulators/libretro/galla-core-<name>
 | Nintendo 64 | `.z64` `.n64` `.v64` `.zip` | `mupen64plus_next_libretro.so` | `galla-core-mupen64plus-next` |
 | Sega Dreamcast | `.gdi` `.cdi` `.chd` `.cue` `.m3u` | `flycast_libretro.so` | `galla-core-flycast` |
 | Neo Geo AES / MVS | `.neo` | `geolith_libretro.so` | `galla-core-geolith` |
+| Sega / Nintendo Triforce | `.iso` `.gcm` | `dolphin_libretro.so` | `galla-core-dolphin` |
 | Game Boy / Color | `.gb` `.gbc` | `gambatte_libretro.so` | `galla-core-gambatte` |
 | Game Boy Advance | `.gba` | `mgba_libretro.so` | `galla-core-mgba` |
 | Mega Drive, Master System, Game Gear, SG-1000, Sega CD | `.md` `.gen` `.smd` `.bin` `.sms` `.gg` `.sg` `.cue` `.chd` `.iso` | `genesis_plus_gx_libretro.so` | `galla-core-genesis-plus-gx` |
@@ -36,17 +37,17 @@ Sega Dreamcast uses Flycast (upstream release, built with CMake `LIBRETRO=ON`, G
 Neo Geo uses Geolith, which loads `.neo` files (one file per game, converted from MAME sets with the tools in the Geolith project), not MAME `.zip` sets; put them in `ROMS:/roms/neogeo/` (`.neo` is recognised anywhere). It needs `neogeo.zip` in `ROMS:/bios/`. Core options (MVS hardware) are written once to `ROMS:/galla/neogeo-core-options.cfg`; set `geolith_system_type` to `aes` or `uni` from a PC. Neo Geo CD discs (`.cue` / `.chd`) work if you set the Geolith core on them in the options menu and add `neocd.zip` / `neocdz.zip` to `bios`. FinalBurn Neo is offered in the Core Installer for `.zip` sets.
 
 
-### Sega / Nintendo Triforce (standalone Dolphin)
+### Sega / Nintendo Triforce (Dolphin core)
 
-Triforce arcade games run in standalone **Dolphin** (mainline 2609b, which carries crediar's Triforce support and switches to Triforce mode by itself when it detects a Triforce game). Only Triforce is set up: there is no GameCube or Wii system.
+Triforce arcade games run in RetroArch with the **Dolphin libretro core** (`dolphin_libretro.so`, package `galla-core-dolphin`), which carries Triforce support and switches to Triforce mode by itself when it detects a Triforce game. Only Triforce is set up: there is no GameCube or Wii system. It is an ordinary core like the others: it lives in the root filesystem, uses RetroArch's controls, in-game menu, saves and states, and is listed under Configuration > Emulators.
 
-- Package `galla-dolphin` builds Dolphin's Qt frontend for GLES (no Vulkan) and runs it in batch mode inside `cage`, a one-window Wayland compositor on DRM, because Dolphin has no KMS/GBM window system of its own.
-- Dolphin, cage, Qt and their libraries are **not** in the initramfs. `board/rg-rotate/offload-dolphin.sh` packs them into `dolphin.sqfs`; `make-sdcard.sh` stages it for first-boot migration into `ROMS:/galla/dolphin.sqfs`; updates also install it there. `galla-triforce` loop-mounts it at `/opt/dolphin`.
-- Games go in `ROMS:/roms/triforce/` (the folder name is required: `.iso` is shared with other systems). Use one **decrypted `.iso` per game**, not MAME archives. No BIOS is needed.
-- Everything Dolphin saves lives in `ROMS:/galla/dolphin/`. First-run `Config/Dolphin.ini` and `Config/GFX.ini` are written once (ARM64 JIT, OpenGL as GLES, native resolution, ALSA); edit them from a PC. Delete them to get the defaults back.
-- **Pad mapping:** do it once in *Applications > Dolphin Setup* (Dolphin's full window; needs a touchscreen, mouse or keyboard). The pad shows up to Dolphin as the evdev device `galla-serialpad`. Map the Triforce controls (Coin, Service, Test) in Dolphin's controller settings.
-- **Menu + Select** quits the game (`galla-quitwatch`). The log of the last run is `ROMS:/galla/triforce-last.log`.
-- The Mali-G52 and two Cortex-A75 cores are well below what Dolphin is normally run on: expect to tune `GFX.ini` per game, and some games may not reach full speed.
+- Games go in `ROMS:/roms/triforce/` (the folder name is required: `.iso` is shared with other systems). Use one **decrypted `.iso` per game**, not MAME archives.
+- **Firmware:** Triforce needs `segaboot.gcm`, which you supply. Put it in `ROMS:/bios/` (or `ROMS:/bios/triforce/`); it is copied to the core's user folder, `ROMS:/galla/saves/dolphin-emu/User/Triforce/`, the first time a Triforce game starts. A copy already there is kept. If you used the old standalone Dolphin, the copy in `ROMS:/galla/dolphin/Triforce/` is picked up the same way.
+- **Dolphin's data:** the core needs Dolphin's `Sys` folder. It ships inside the root filesystem (`/usr/share/galla/dolphin-emu/Sys`) and `galla-session` points the core's system directory at it for Triforce launches, so nothing has to be copied to `ROMS:/bios`.
+- **Pad:** map the Triforce controls (Coin, Service, Test) with RetroArch's own controls menu (in-game menu, or Applications > RetroArch). There is no separate Dolphin Setup any more. The D-pad also drives the left analog stick, as for N64 and Dreamcast.
+- **Core options:** a profile is written once to `ROMS:/galla/triforce-core-options.cfg` (hardware renderer, native resolution, **separate CPU thread off**: on aarch64 the core's default of the ARM64 JIT plus a separate CPU thread is reported to hang on start). Edit it from a PC, or use Configuration > Emulators. Delete it to get the defaults back. RetroArch is pinned to the two fast cores for this core, like Dreamcast.
+- The Mali-G52 and two Cortex-A75 cores are well below what Dolphin is normally run on: some games may not reach full speed.
+- **Upgrading from the standalone Dolphin:** `ROMS:/galla/dolphin.sqfs` is deleted by the next update, the Dolphin Setup entry in Applications is removed, and a game or folder that had Dolphin picked as its core now uses this core. The old `ROMS:/galla/dolphin/` folder is no longer used and can be deleted.
 
 ### Sega Model 1 / 2 / 3 (standalone Keisho)
 

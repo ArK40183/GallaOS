@@ -2,10 +2,9 @@
 # Applies ROMS:/update/update.tar at boot (runs after S30galla-roms mounted ROMS).
 #
 # update.tar (made by CI / scripts/make-update.sh) holds exactly:
-#   Image  ums512-rg-rotate.dtb  VERSION  SHA256SUMS  [rootfs.squashfs]  [cores.tar]  [dolphin.sqfs]  [keisho.sqfs]  [runtime.tar]
+#   Image  ums512-rg-rotate.dtb  VERSION  SHA256SUMS  [rootfs.squashfs]  [cores.tar]  [keisho.sqfs]  [runtime.tar]
 # rootfs.squashfs (optional, always present in CI builds) is the OS itself; it replaces the GALLASYS partition. That is the one
 # step that is not atomic (see galla-apply-rootfs): it runs last, from RAM, and verifies by reading the partition back.
-# dolphin.sqfs (optional) is the Triforce add-on; it replaces ROMS:/galla/dolphin.sqfs.
 # keisho.sqfs (optional) is Keisho (Sega Model 1/2/3); it replaces ROMS:/galla/keisho.sqfs.
 # cores.tar (optional) holds all offloaded libretro cores; they replace ROMS:/galla/cores.
 # Image and DTB are replaced on the GALLA boot partition. The tar is validated first and the boot files are swapped in with
@@ -59,7 +58,7 @@ cleanup() {
 		[ -d "$ROMS/galla/cores.old" ] && [ ! -e "$ROMS/galla/cores" ] && mv "$ROMS/galla/cores.old" "$ROMS/galla/cores" 2>/dev/null
 		[ -d "$ROMS/galla/runtime.old" ] && [ ! -e "$ROMS/galla/runtime" ] && mv "$ROMS/galla/runtime.old" "$ROMS/galla/runtime" 2>/dev/null
 		rm -rf "$ROMS/galla/cores.new" "$ROMS/galla/cores.old" "$ROMS/galla/runtime.new" "$ROMS/galla/runtime.old" 2>/dev/null
-		rm -f "$ROMS/galla/dolphin.sqfs.new" "$ROMS/galla/keisho.sqfs.new" 2>/dev/null
+		rm -f "$ROMS/galla/keisho.sqfs.new" 2>/dev/null
 	fi
 	if [ "$BOOT_PRE" = 1 ]; then
 		sync
@@ -144,7 +143,7 @@ run() {
 	if grep -qv '^-' "$UPD/.list"; then rm -f "$UPD/.list"; fail "tar has non-regular entries"; fi
 	sed 's/.* //; s#^\./##' "$UPD/.list" > "$UPD/.names"
 	rm -f "$UPD/.list"
-	if grep -qvxE "Image|$DTB|VERSION|SHA256SUMS|rootfs\.squashfs|cores\.tar|dolphin\.sqfs|keisho\.sqfs|runtime\.tar" "$UPD/.names"; then rm -f "$UPD/.names"; fail "tar has unexpected files"; fi
+	if grep -qvxE "Image|$DTB|VERSION|SHA256SUMS|rootfs\.squashfs|cores\.tar|keisho\.sqfs|runtime\.tar" "$UPD/.names"; then rm -f "$UPD/.names"; fail "tar has unexpected files"; fi
 	for f in Image "$DTB" SHA256SUMS; do
 		grep -qx "$f" "$UPD/.names" || { rm -f "$UPD/.names"; fail "tar is missing $f"; }
 	done
@@ -187,14 +186,7 @@ run() {
 		runtime_b="$(wc -c < "$STAGE/runtime.tar")"
 		rm -f "$UPD/.rlist" "$UPD/.rnames"
 	fi
-	# optional dolphin.sqfs: squashfs image, covered by SHA256SUMS
-	dolphin_b=0
-	if [ -f "$STAGE/dolphin.sqfs" ]; then
-		grep -q ' dolphin\.sqfs$' "$STAGE/SHA256SUMS" || fail "SHA256SUMS does not cover dolphin.sqfs"
-		[ "$(dd if="$STAGE/dolphin.sqfs" bs=4 count=1 2>/dev/null)" = "hsqs" ] || fail "dolphin.sqfs is not a squashfs image"
-		dolphin_b="$(wc -c < "$STAGE/dolphin.sqfs")"
-	fi
-	# optional keisho.sqfs: same checks
+	# optional keisho.sqfs: squashfs image, covered by SHA256SUMS
 	keisho_b=0
 	if [ -f "$STAGE/keisho.sqfs" ]; then
 		grep -q ' keisho\.sqfs$' "$STAGE/SHA256SUMS" || fail "SHA256SUMS does not cover keisho.sqfs"
@@ -229,7 +221,7 @@ run() {
 	have="$(df -k "$BOOT" | awk 'NR==2 {print $4}')"
 	[ -n "$have" ] && [ "$have" -ge "$need" ] || fail "not enough room on boot partition (${have:-?} KB free, need $need KB)"
 	mkdir -p "$ROMS/galla" || fail "cannot access ROMS:/galla"
-	roms_need=$(( (cores_b + dolphin_b + keisho_b + runtime_b) / 1024 + 2048 ))
+	roms_need=$(( (cores_b + keisho_b + runtime_b) / 1024 + 2048 ))
 	roms_have="$(df -k "$ROMS" | awk 'NR==2 {print $4}')"
 	[ -n "$roms_have" ] && [ "$roms_have" -ge "$roms_need" ] || fail "not enough room on ROMS partition (${roms_have:-?} KB free, need $roms_need KB)"
 
@@ -254,24 +246,13 @@ run() {
 		sync
 	fi
 
-	# the Triforce add-on goes in beside the old one too, and is verified before it replaces it
-	if [ -f "$STAGE/dolphin.sqfs" ]; then
-		cp "$STAGE/dolphin.sqfs" "$ROMS/galla/dolphin.sqfs.new" || { rm -f "$ROMS/galla/dolphin.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"; fail "copy of dolphin.sqfs failed (ROMS partition full?)"; }
-		sync
-		echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
-		if [ "$(sum_of "$ROMS/galla/dolphin.sqfs.new")" != "$(sum_of "$STAGE/dolphin.sqfs")" ]; then
-			rm -f "$ROMS/galla/dolphin.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"
-			fail "verification of dolphin.sqfs failed"
-		fi
-	fi
-
-	# Keisho goes in beside the old one the same way
+	# Keisho goes in beside the old one, and is verified before it replaces it
 	if [ -f "$STAGE/keisho.sqfs" ]; then
-		cp "$STAGE/keisho.sqfs" "$ROMS/galla/keisho.sqfs.new" || { rm -f "$ROMS/galla/keisho.sqfs.new" "$ROMS/galla/dolphin.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"; fail "copy of keisho.sqfs failed (ROMS partition full?)"; }
+		cp "$STAGE/keisho.sqfs" "$ROMS/galla/keisho.sqfs.new" || { rm -f "$ROMS/galla/keisho.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"; fail "copy of keisho.sqfs failed (ROMS partition full?)"; }
 		sync
 		echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
 		if [ "$(sum_of "$ROMS/galla/keisho.sqfs.new")" != "$(sum_of "$STAGE/keisho.sqfs")" ]; then
-			rm -f "$ROMS/galla/keisho.sqfs.new" "$ROMS/galla/dolphin.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"
+			rm -f "$ROMS/galla/keisho.sqfs.new" "$BOOT/Image.new" "$BOOT/$DTB.new"
 			fail "verification of keisho.sqfs failed"
 		fi
 	fi
@@ -287,9 +268,12 @@ run() {
 		sync
 	fi
 
-	if [ -f "$ROMS/galla/dolphin.sqfs.new" ]; then
+	# Triforce runs in the Dolphin libretro core now: the standalone Dolphin add-on image of earlier versions (and a half-copied
+	# one from an interrupted older update) is dead weight on the card, so it goes
+	if [ -f "$ROMS/galla/dolphin.sqfs" ] || [ -f "$ROMS/galla/dolphin.sqfs.new" ]; then
 		umount /opt/dolphin 2>/dev/null
-		mv -f "$ROMS/galla/dolphin.sqfs.new" "$ROMS/galla/dolphin.sqfs" && sync || fail "could not put new dolphin.sqfs in place"
+		rm -f "$ROMS/galla/dolphin.sqfs" "$ROMS/galla/dolphin.sqfs.new" 2>/dev/null
+		sync
 	fi
 
 	if [ -f "$ROMS/galla/keisho.sqfs.new" ]; then

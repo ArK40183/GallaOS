@@ -1,7 +1,7 @@
 /*
  * galla-quitwatch <pid>: ends <pid> (SIGTERM, then SIGKILL) when Menu + Select are held together on the
- * "galla-serialpad" gamepad, and returns on its own when <pid> is gone. galla-triforce starts it beside cage:
- * Dolphin has no RetroArch command FIFO, so this is how Menu + Select gets back to the launcher.
+ * "galla-serialpad" gamepad, and returns on its own when <pid> is gone. galla-keisho starts it beside Keisho:
+ * Keisho has no RetroArch command FIFO, so this is how Menu + Select gets back to the launcher.
  */
 #include <errno.h>
 #include <fcntl.h>

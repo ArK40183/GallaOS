@@ -2,7 +2,7 @@
 # galla-keisho [--setup] [<game.zip>]: run a Sega Model 1 / 2 / 3 game in standalone Keisho, or (--setup) Keisho's own
 # game picker and settings menu.
 #
-# Keisho draws through SDL3's KMS/DRM backend, so it needs no compositor (unlike Dolphin). It tells Model 1, 2 and 3 sets
+# Keisho draws through SDL3's KMS/DRM backend, so it needs no compositor. It tells Model 1, 2 and 3 sets
 # apart by the CRC32 of their contents, so one script serves all three launcher systems. Games are MAME-style .zip sets in
 # ROMS:/roms/model1, model2 and model3; the folder holding the game is also where Keisho looks for parent sets and BIOS zips.
 # Everything Keisho saves (keisho.ini, NVRAM, save states, screenshots, textures) is in ROMS:/galla/keisho, editable from a PC.
@@ -85,7 +85,7 @@ mkdir -p /tmp/mesa-cache
 export MESA_SHADER_CACHE_DIR=/tmp/mesa-cache MESA_SHADER_CACHE_MAX_SIZE=64M
 [ -f "$ROMS/galla/env.sh" ] && ( . "$ROMS/galla/env.sh" ) >/dev/null 2>&1 && . "$ROMS/galla/env.sh"
 
-# --- GPU path: same idea as galla-session and galla-triforce. SDL's KMS/DRM backend needs an EGL context even for the
+# --- GPU path: same idea as galla-session. SDL's KMS/DRM backend needs an EGL context even for the
 # software renderer (it presents through it), so the Mesa driver matters. Reuse the path a RetroArch game proved this boot.
 # With none known: Mesa's own choice for this display (sprd) is a driver it does not ship ("MESA-LOADER: failed to open
 # sprd"), and it then quietly falls back to software GL, which still "works", so a run on it never fails and the GPU path

@@ -9,10 +9,9 @@ CORE_DIR=/usr/lib/libretro
 core_for() { /usr/bin/galla-coreinst default "$1"; }
 find_core() { /usr/bin/galla-coreinst find "$1"; }
 mkdir -p /run/galla /root
-# Applications > Dolphin Setup (Dolphin's full window, to map the pad once): written to the card if missing
-if [ -d /mnt/ROMS/galla/apps ] && [ ! -f /mnt/ROMS/galla/apps/dolphin-setup.sh ]; then
-	printf '%s\n' '# Dolphin settings and pad mapping (needs the Triforce add-on, dolphin.sqfs)' 'exec /usr/bin/galla-triforce --setup' >/mnt/ROMS/galla/apps/dolphin-setup.sh 2>/dev/null
-fi
+# Applications > Dolphin Setup belonged to the old standalone Dolphin, whose launcher (galla-triforce) is gone: Triforce now runs
+# in RetroArch with the Dolphin core, so drop the entry that the old version wrote to the card (only that one, never a user's own)
+if grep -q galla-triforce /mnt/ROMS/galla/apps/dolphin-setup.sh 2>/dev/null; then rm -f /mnt/ROMS/galla/apps/dolphin-setup.sh 2>/dev/null; fi
 # Applications > Keisho Setup (Keisho's own game picker and settings menu): written to the card if missing
 if [ -d /mnt/ROMS/galla/apps ] && [ ! -f /mnt/ROMS/galla/apps/keisho-setup.sh ]; then
 	printf '%s\n' '# Keisho settings and game picker (Sega Model 1/2/3)' 'exec /usr/bin/galla-keisho --setup' >/mnt/ROMS/galla/apps/keisho-setup.sh 2>/dev/null
@@ -31,6 +30,29 @@ DB_AWK='BEGIN {
 # (from the base file) would win over an appended one: drop it first, then append.
 cfg_set() { sed -i "/^$1[ =]/d" "$cfg"; printf '%s = "%s"\n' "$1" "$2" >>"$cfg"; }
 NICE=""; command -v nice >/dev/null 2>&1 && nice -n -5 true 2>/dev/null && NICE="nice -n -5"
+
+# dolphin_prep: what the Dolphin core (Triforce) needs besides the core itself. Call it after $cfg is built.
+#  - Dolphin's Sys folder must be at <system_directory>/dolphin-emu/Sys. It ships read-only in the root filesystem, and
+#    ROMS:/bios is FAT (it cannot hold a link), so the core gets a system folder of its own in /run/galla that holds a link to it.
+#  - The Triforce boot firmware, segaboot.gcm (the user supplies it), must be in the core's user folder,
+#    <savefile_directory>/dolphin-emu/User/Triforce. When it is not there yet it is copied from ROMS:/bios (or /bios/triforce),
+#    or from where the old standalone Dolphin kept it. The sources are left where they are.
+dolphin_prep() {
+	sysd=/run/galla/dolphin-system
+	mkdir -p "$sysd" 2>/dev/null
+	ln -sfn /usr/share/galla/dolphin-emu "$sysd/dolphin-emu" 2>/dev/null
+	cfg_set system_directory "$sysd"
+	sv="$(sed -n 's/^savefile_directory = "\(.*\)"$/\1/p' "$cfg" | head -n 1)"
+	[ -n "$sv" ] || sv=/mnt/ROMS/galla/saves
+	tf="$sv/dolphin-emu/User/Triforce"
+	if [ ! -f "$tf/segaboot.gcm" ]; then
+		for f in /mnt/ROMS/bios/triforce/segaboot.gcm /mnt/ROMS/bios/segaboot.gcm /mnt/ROMS/galla/dolphin/Triforce/segaboot.gcm; do
+			[ -f "$f" ] || continue
+			mkdir -p "$tf" 2>/dev/null && cp "$f" "$tf/segaboot.gcm" 2>/dev/null
+			break
+		done
+	fi
+}
 
 # big_cpus: the fastest cores as a taskset list (e.g. "6,7" on the T618: CPUs 0-5 are Cortex-A55, 6-7 Cortex-A75).
 # Ranked by the kernel's cpu_capacity, else by cpuinfo_max_freq. Prints nothing when all cores are equal or unknown.
@@ -185,14 +207,13 @@ while :; do
 		case "$sys" in app|retroarch) ;; *) tgame="$rom"; tstart=$(uptime_s); tsusp=$(susp_total) ;; esac
 		# the previous game's report reads /run/galla/*.log, which this launch is about to rewrite
 		[ -n "$repjob" ] && { wait "$repjob" 2>/dev/null; repjob=""; }
-		# a standalone emulator picked as the Core of a game or folder ("@galla-triforce" = Dolphin, "@galla-keisho" = Keisho)
+		# Dolphin used to be a standalone emulator ("@galla-triforce"); a game or folder that still has it picked as its Core
+		# now gets the Dolphin libretro core instead
+		[ "$ocore" = "@galla-triforce" ] && ocore="dolphin_libretro.so"
+		# a standalone emulator picked as the Core of a game or folder ("@galla-keisho" = Keisho)
 		case "$ocore" in
 			@*) if [ -x "/usr/bin/${ocore#@}" ]; then "/usr/bin/${ocore#@}" "$rom"; continue; fi ;;
 		esac
-		if [ "$sys" = "triforce" ]; then
-			/usr/bin/galla-triforce "$rom"
-			continue
-		fi
 		case "$sys" in
 			model1|model2|model3) /usr/bin/galla-keisho "$rom"; continue ;;
 		esac
@@ -236,10 +257,10 @@ while :; do
 		# generated binds after the base file's default binds would change nothing: the defaults (and joypad_index 0) would
 		# always win and a pad mapped differently on the first-boot mapper would be wrong in games. Drop every base line
 		# the generated binds redefine, then append them.
-		# N64 and Dreamcast cores: have galla-input-cfg also bind the left stick to the d-pad's real source (see the N64 and
-		# Dreamcast profiles below)
+		# N64, Dreamcast and Dolphin (Triforce) cores: have galla-input-cfg also bind the left stick to the d-pad's real source
+		# (see the N64, Dreamcast and Triforce profiles below)
 		stick=0
-		case "${core##*/}" in mupen64plus_next_libretro.so|parallel_n64_libretro.so|flycast_libretro.so) stick=1 ;; esac
+		case "${core##*/}" in mupen64plus_next_libretro.so|parallel_n64_libretro.so|flycast_libretro.so|dolphin_libretro.so) stick=1 ;; esac
 		pin_big=0
 		# galla-input-cfg reads sysfs, runs awk and may reload udev rules; its answer only changes when the pad, the first-boot
 		# mapping or the stick mode does, so a launch with the same inputs reuses the last one.
@@ -509,6 +530,35 @@ SHEOF
 						'reicast_alpha_sorting = "per-triangle (normal)"' 'reicast_anisotropic_filtering = "off"' \
 						'reicast_texupscale = "1"' 'reicast_enable_rttb = "disabled"' 'reicast_emulate_framebuffer = "disabled"' \
 						'reicast_pvr2_filtering = "disabled"' 'reicast_gdrom_fast_loading = "enabled"'; do
+						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
+					done
+					cfg_set core_options_path "$sopt"
+				fi
+				;;
+			# Sega / Namco / Nintendo Triforce (Dolphin libretro core, ARM64 JIT, OpenGL ES 3). Most Triforce games steer with
+			# the analog stick, which this pad does not have, so the D-pad also drives the left stick
+			# (GALLA_STICK_FROM_DPAD=1 above), like N64 and Dreamcast. The core is very heavy for a Mali-G52 and two
+			# Cortex-A75 cores, and its emulation thread is one big thread, so RetroArch is pinned to the fast cores like Dreamcast
+			# (GALLA_CPUS in ROMS:/galla/env.sh overrides it, "all" turns it off).
+			# Core options:
+			#  - dolphin_main_cpu_thread disabled: on aarch64 the core's default (JITARM64 plus a separate CPU thread) is
+			#    reported to deadlock on start (black screen, RetroArch stops responding); the CPU then runs on the
+			#    frontend's thread, which is also what this pinning is for. Switch it back on from a PC only to test.
+			#  - hardware renderer at native resolution (x1, 640x528), scaled EFB copies off, shaders not waited for
+			#  - the CPU core is left at the core's own pick for the architecture (the ARM64 JIT)
+			# Plus audio_latency 96 ms to ride out slow frames. Edit ROMS:/galla/triforce-core-options.cfg from a PC; a key you
+			# changed is kept, and a default added in a later GallaOS is appended. Delete it to get the defaults back.
+			# Firmware: ROMS:/bios/segaboot.gcm (see dolphin_prep above). Games: ROMS:/roms/triforce, one decrypted .iso per game.
+			dolphin_libretro.so)
+				cfg_set audio_latency 96
+				pin_big=1
+				dolphin_prep
+				sopt=/mnt/ROMS/galla/triforce-core-options.cfg
+				[ -f "$sopt" ] || : >"$sopt" 2>/dev/null
+				if [ -f "$sopt" ]; then
+					for kv in 'dolphin_renderer = "Hardware"' 'dolphin_main_cpu_thread = "disabled"' \
+						'dolphin_efb_scale = "x1 (640 x 528)"' 'dolphin_efb_scaled_copy = "disabled"' \
+						'dolphin_wait_for_shaders = "disabled"'; do
 						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
 					done
 					cfg_set core_options_path "$sopt"

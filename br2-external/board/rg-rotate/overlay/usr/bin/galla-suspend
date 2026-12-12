@@ -17,8 +17,8 @@ CPUROOT=${GALLA_CPU:-/sys/devices/system/cpu}
 ROMS=${GALLA_ROMS:-/mnt/ROMS}
 ETC=${GALLA_ETC:-/etc/galla}
 LOG=$RUN/power.log
-# processes frozen while asleep: the emulators (RetroArch, Dolphin inside cage, Keisho) and the launcher
-STOP_PROCS="retroarch cage dolphin-emu keisho galla-ui"
+# processes frozen while asleep: the emulators (RetroArch, Keisho) and the launcher
+STOP_PROCS="retroarch keisho galla-ui"
 mkdir -p "$RUN" 2>/dev/null
 [ -r "$ETC/power.conf" ] && . "$ETC/power.conf"
 [ -r "$ROMS/galla/power.conf" ] && . "$ROMS/galla/power.conf"

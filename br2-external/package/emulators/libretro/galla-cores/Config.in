@@ -19,5 +19,6 @@ source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-yabause/C
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-mupen64plus-next/Config.in"
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-flycast/Config.in"
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-geolith/Config.in"
+source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-dolphin/Config.in"
 
 endmenu
