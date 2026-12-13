@@ -9,7 +9,7 @@
 #  - GLES flavour: the Mali-G52 / Panfrost only has OpenGL ES, so build the ES 3.1 backend and not the desktop GL 4.3 one
 #    (the two are mutually exclusive). Vulkan is off. The software renderer is always built and is what galla-keisho
 #    defaults to: Keisho's README recommends it on anything without a strong GPU.
-#  - 0001-imgui-gles-backend-no-libgl.patch: Keisho's ImGui GLES backend is built without IMGUI_IMPL_OPENGL_ES3, so ImGui
+#  - patches/0001-imgui-gles-backend-no-libgl.patch: Keisho's ImGui GLES backend is built without IMGUI_IMPL_OPENGL_ES3, so ImGui
 #    falls back to its desktop-GL loader, which dlopen()s libGL.so (not present here, Mesa is GLES/EGL only) and fails with
 #    "Failed to initialize OpenGL loader!" followed by a SIGSEGV at start-up, even with the software renderer. Drop the patch
 #    once upstream fixes it.
@@ -49,5 +49,11 @@ define GALLA_KEISHO_INSTALL_TARGET_CMDS
 	# compiled shaders (if the build writes them outside the source tree) go beside the sources
 	find $(GALLA_KEISHO_BUILDDIR) -name '*.spv' -exec cp -a --parents {} $(TARGET_DIR)/usr/share/keisho/shaders/ \; 2>/dev/null || true
 endef
+
+# Patches live in patches/. Buildroot only picks up *.patch next to the .mk by itself, so apply them here.
+define GALLA_KEISHO_APPLY_LOCAL_PATCHES
+	$(APPLY_PATCHES) $(@D) $(GALLA_KEISHO_PKGDIR)/patches \*.patch
+endef
+GALLA_KEISHO_POST_PATCH_HOOKS += GALLA_KEISHO_APPLY_LOCAL_PATCHES
 
 $(eval $(cmake-package))

@@ -83,4 +83,10 @@ define GALLA_RETROARCH_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/retroarch $(TARGET_DIR)/usr/bin/retroarch
 endef
 
+# Patches live in patches/. Buildroot only picks up *.patch next to the .mk by itself, so apply them here.
+define GALLA_RETROARCH_APPLY_LOCAL_PATCHES
+	$(APPLY_PATCHES) $(@D) $(GALLA_RETROARCH_PKGDIR)/patches \*.patch
+endef
+GALLA_RETROARCH_POST_PATCH_HOOKS += GALLA_RETROARCH_APPLY_LOCAL_PATCHES
+
 $(eval $(generic-package))

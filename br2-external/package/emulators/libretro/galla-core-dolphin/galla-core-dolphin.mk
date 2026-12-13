@@ -77,4 +77,10 @@ define GALLA_CORE_DOLPHIN_INSTALL_TARGET_CMDS
 	cp -a $(@D)/Data/Sys $(TARGET_DIR)/usr/share/galla/dolphin-emu/Sys
 endef
 
+# Patches live in patches/. Buildroot only picks up *.patch next to the .mk by itself, so apply them here.
+define GALLA_CORE_DOLPHIN_APPLY_LOCAL_PATCHES
+	$(APPLY_PATCHES) $(@D) $(GALLA_CORE_DOLPHIN_PKGDIR)/patches \*.patch
+endef
+GALLA_CORE_DOLPHIN_POST_PATCH_HOOKS += GALLA_CORE_DOLPHIN_APPLY_LOCAL_PATCHES
+
 $(eval $(cmake-package))
