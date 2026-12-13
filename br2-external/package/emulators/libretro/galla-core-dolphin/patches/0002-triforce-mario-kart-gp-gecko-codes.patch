@@ -1,4 +1,4 @@
-Sys: enable Gecko codes for Mario Kart Arcade GP and GP 2 (US)
+Sys: enable Gecko codes for Mario Kart Arcade GP and GP 2 (US, GP 2 also JP)
 
 Needs the core option dolphin_cheats_enabled.
 
@@ -109,3 +109,21 @@ index e54eb93435..a15d246c37 100644
 +$Link Check Skip
 +$Skip Boot Checks
 +$Card Save Hang Fix
+diff --git a/Data/Sys/GameSettings/GNLJ82.ini b/Data/Sys/GameSettings/GNLJ82.ini
+index dae1839..c700bab 100644
+--- a/Data/Sys/GameSettings/GNLJ82.ini
++++ b/Data/Sys/GameSettings/GNLJ82.ini
+@@ -39,3 +39,13 @@ EC3F0072 7FC803A6
+ CBE1000C 38210020
+ 60000000 00000000
+ *Requires **Aspect Ratio** set to `Force 16:9` in Dolphin.
++
++[Gecko]
++$Skip Boot Checks
++0402E8B8 60000000
++$Link Check Skip
++0402EBCC 60000000
++
++[Gecko_Enabled]
++$Skip Boot Checks
++$Link Check Skip

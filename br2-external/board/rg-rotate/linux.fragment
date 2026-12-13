@@ -78,7 +78,7 @@ CONFIG_CRYPTO_USER_API_HASH=y
 CONFIG_CRYPTO_USER_API_SKCIPHER=y
 CONFIG_MMC_SDHCI=y
 CONFIG_FW_LOADER=y
-# add-on squashfs images (keisho.sqfs) are loop-mounted from ROMS:/galla
+# add-on squashfs images are loop-mounted from ROMS:/galla
 CONFIG_BLK_DEV_LOOP=y
 CONFIG_SQUASHFS=y
 CONFIG_SQUASHFS_ZSTD=y

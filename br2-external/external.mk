@@ -36,11 +36,4 @@ define GALLA_REMOVE_STOCK_DROPBEAR_INIT
 endef
 TARGET_FINALIZE_HOOKS += GALLA_REMOVE_STOCK_DROPBEAR_INIT
 
-# Everything (cores, RetroArch, Keisho) ships in the squashfs root. Keisho is only
-# rearranged into /opt/keisho, the layout galla-keisho runs from.
 GALLA_BOARD_DIR = $(BR2_EXTERNAL_GALLA_PATH)/board/rg-rotate
-
-define GALLA_BUNDLE_KEISHO
-	READELF="$(TARGET_READELF)" sh $(GALLA_BOARD_DIR)/bundle-keisho.sh "$(TARGET_DIR)"
-endef
-TARGET_FINALIZE_HOOKS += GALLA_BUNDLE_KEISHO

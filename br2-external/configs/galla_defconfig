@@ -49,6 +49,8 @@ BR2_PACKAGE_GALLA_CORE_MUPEN64PLUS_NEXT=y
 BR2_PACKAGE_GALLA_CORE_FLYCAST=y
 BR2_PACKAGE_GALLA_CORE_GEOLITH=y
 BR2_PACKAGE_GALLA_CORE_DOLPHIN=y
+BR2_PACKAGE_GALLA_CORE_MAME=y
+BR2_PACKAGE_GALLA_CORE_SUPERMODEL=y
 
 BR2_PACKAGE_GPTFDISK=y
 BR2_PACKAGE_GPTFDISK_SGDISK=y
@@ -107,8 +109,5 @@ BR2_TARGET_ROOTFS_SQUASHFS4_ZSTD=y
 # partx: add the ROMS partition while the root partition is mounted
 BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_PARTX=y
-# schedutils: taskset, so galla-keisho / galla-session can pin a game to the two fast Cortex-A75 cores (without it everything runs on the slow A55s)
+# schedutils: taskset, so galla-session can pin a game to the two fast Cortex-A75 cores (without it everything runs on the slow A55s)
 BR2_PACKAGE_UTIL_LINUX_SCHEDUTILS=y
-
-# Keisho standalone (Sega Model 1/2/3): software + GLES renderers on SDL3 KMS/DRM, no compositor. The package selects what it needs.
-BR2_PACKAGE_GALLA_KEISHO=y

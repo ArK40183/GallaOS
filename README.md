@@ -9,7 +9,7 @@ Kernel: [`beebono/linux-mainline-sprd`](https://github.com/beebono/linux-mainlin
 
 ## Features
 
-- **Squashfs root:** the OS, RetroArch, cores and Keisho live on the `GALLASYS` partition, not in the kernel `Image`. Updates ship as `update.tar` (kernel, DTB and the OS image) and keep your `ROMS` intact; reflashing is only needed if a release says so.
+- **Squashfs root:** the OS, RetroArch and the cores live on the `GALLASYS` partition, not in the kernel `Image`. Updates ship as `update.tar` (kernel, DTB and the OS image) and keep your `ROMS` intact; reflashing is only needed if a release says so.
 - **Zero-setup SD card:** first boot creates a FAT32 `ROMS` partition in the free space. Disks without a `GALLA` partition are never touched, so the internal eMMC is safe.
 - **Drop-in ROMs:** put games anywhere under `roms/`, at any depth. No fixed system folders ([ROMs](#roms)).
 - **25 systems out of the box:** NES / Famicom Disk System, Super Nintendo, Nintendo 64, Sega Dreamcast, Neo Geo, PC Engine / CD, Atari 2600, PlayStation, Game Boy / Color / Advance, Neo Geo Pocket / Color, Mega Drive, Master System, Game Gear, SG-1000, Sega CD, WonderSwan / Color, PICO-8, Sega Saturn ([Cores](#cores)).

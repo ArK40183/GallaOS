@@ -12,10 +12,19 @@ mkdir -p /run/galla /root
 # Applications > Dolphin Setup belonged to the old standalone Dolphin, whose launcher (galla-triforce) is gone: Triforce now runs
 # in RetroArch with the Dolphin core, so drop the entry that the old version wrote to the card (only that one, never a user's own)
 if grep -q galla-triforce /mnt/ROMS/galla/apps/dolphin-setup.sh 2>/dev/null; then rm -f /mnt/ROMS/galla/apps/dolphin-setup.sh 2>/dev/null; fi
-# Applications > Keisho Setup (Keisho's own game picker and settings menu): written to the card if missing
-if [ -d /mnt/ROMS/galla/apps ] && [ ! -f /mnt/ROMS/galla/apps/keisho-setup.sh ]; then
-	printf '%s\n' '# Keisho settings and game picker (Sega Model 1/2/3)' 'exec /usr/bin/galla-keisho --setup' >/mnt/ROMS/galla/apps/keisho-setup.sh 2>/dev/null
-fi
+# Applications > Keisho Setup belonged to the old standalone Sega Model emulator, which is gone (Model 1/2 run in the MAME core,
+# Model 3 in Supermodel): drop the entry the old version wrote to the card (only that one, never a user's own)
+if grep -q galla-keisho /mnt/ROMS/galla/apps/keisho-setup.sh 2>/dev/null; then rm -f /mnt/ROMS/galla/apps/keisho-setup.sh 2>/dev/null; fi
+
+# supermodel_prep: the Supermodel core (Sega Model 3) needs its ROM database, supermodel/Config/Games.xml, in the system folder.
+# It ships read-only in the root filesystem and ROMS:/bios is FAT (it cannot hold a link), so the core gets a system folder of its
+# own in /run/galla that holds a link to it. Model 3 needs no BIOS. Call it after $cfg is built.
+supermodel_prep() {
+	sysd=/run/galla/supermodel-system
+	mkdir -p "$sysd" 2>/dev/null
+	ln -sfn /usr/share/galla/supermodel "$sysd/supermodel" 2>/dev/null
+	cfg_set system_directory "$sysd"
+}
 
 # percent -> dB for audio_volume, 20*log10(p/100). BusyBox awk here has no libm (no log()), so ln is a series:
 # halve-reduce x into [0.5,1], then ln(x) = 2*(z + z^3/3 + z^5/5 ...) with z = (x-1)/(x+1).
@@ -210,12 +219,12 @@ while :; do
 		# Dolphin used to be a standalone emulator ("@galla-triforce"); a game or folder that still has it picked as its Core
 		# now gets the Dolphin libretro core instead
 		[ "$ocore" = "@galla-triforce" ] && ocore="dolphin_libretro.so"
-		# a standalone emulator picked as the Core of a game or folder ("@galla-keisho" = Keisho)
+		# the old standalone Sega Model emulator ("@galla-keisho") is gone: a game or folder that still has it picked as its Core
+		# now gets the system's default core instead
+		[ "$ocore" = "@galla-keisho" ] && ocore=""
+		# a standalone emulator picked as the Core of a game or folder ("@name" runs /usr/bin/name)
 		case "$ocore" in
 			@*) if [ -x "/usr/bin/${ocore#@}" ]; then "/usr/bin/${ocore#@}" "$rom"; continue; fi ;;
-		esac
-		case "$sys" in
-			model1|model2|model3) /usr/bin/galla-keisho "$rom"; continue ;;
 		esac
 		if [ "$sys" = "app" ]; then
 			sh "$rom" >/run/galla/app.log 2>&1
@@ -260,7 +269,7 @@ while :; do
 		# N64, Dreamcast and Dolphin (Triforce) cores: have galla-input-cfg also bind the left stick to the d-pad's real source
 		# (see the N64, Dreamcast and Triforce profiles below)
 		stick=0
-		case "${core##*/}" in mupen64plus_next_libretro.so|parallel_n64_libretro.so|flycast_libretro.so|dolphin_libretro.so) stick=1 ;; esac
+		case "${core##*/}" in mupen64plus_next_libretro.so|parallel_n64_libretro.so|flycast_libretro.so|dolphin_libretro.so|mame_libretro.so|supermodel_libretro.so) stick=1 ;; esac
 		pin_big=0
 		# galla-input-cfg reads sysfs, runs awk and may reload udev rules; its answer only changes when the pad, the first-boot
 		# mapping or the stick mode does, so a launch with the same inputs reuses the last one.
@@ -545,6 +554,8 @@ SHEOF
 			#    reported to deadlock on start (black screen, RetroArch stops responding); the CPU then runs on the
 			#    frontend's thread, which is also what this pinning is for. Switch it back on from a PC only to test.
 			#  - hardware renderer at native resolution (x1, 640x528), scaled EFB copies off, shaders not waited for
+			#  - shaders compile asynchronously with "Skip Rendering": no uber shaders (heavy on the Mali-G52) and no stalls while a
+			#    shader builds, at worst an object missing for a frame; the OSD off saves a text pass per frame
 			#  - internal cheats on, so the Mario Kart Arcade GP / GP 2 Gecko codes in Dolphin's Sys/GameSettings apply
 			#  - the CPU core is left at the core's own pick for the architecture (the ARM64 JIT)
 			# Plus audio_latency 96 ms to ride out slow frames. Edit ROMS:/galla/triforce-core-options.cfg from a PC; a key you
@@ -559,7 +570,35 @@ SHEOF
 				if [ -f "$sopt" ]; then
 					for kv in 'dolphin_renderer = "Hardware"' 'dolphin_main_cpu_thread = "disabled"' \
 						'dolphin_efb_scale = "x1 (640 x 528)"' 'dolphin_efb_scaled_copy = "disabled"' \
-						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"'; do
+						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"' \
+						'dolphin_shader_compilation_mode = "a-sync Skip Rendering"' 'dolphin_osd_enabled = "disabled"'; do
+						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
+					done
+					cfg_set core_options_path "$sopt"
+				fi
+				;;
+			# Sega Model 1 and Model 2 (the MAME core, built with only those two drivers). MAME's speed on these boards depends on
+			# one fast core, so RetroArch is pinned to the two Cortex-A75 cores (GALLA_CPUS in ROMS:/galla/env.sh overrides it).
+			# Games are MAME-format .zip sets in ROMS:/roms/model1 and ROMS:/roms/model2; a game's parent set and the BIOS set go in the
+			# same folder. The core is left on its own option defaults (change them in Configuration > Emulators or RetroArch's menu).
+			mame_libretro.so)
+				cfg_set audio_latency 96
+				pin_big=1
+				;;
+			# Sega Model 3 (Supermodel, GLES 3 New3D renderer). Pinned to the fast cores like Dreamcast. Core options:
+			#  - the ARM64 PowerPC recompiler on: the interpreter is far too slow on this CPU for nearly every game (it is
+			#    marked experimental upstream; turn it off in the core options if a game misbehaves)
+			#  - native 496x384 internal resolution (the Mali-G52 MP2 is the limit, so no upscaling)
+			# Edit ROMS:/galla/model3-core-options.cfg from a PC; a key you changed is kept, and a default added in a later GallaOS is
+			# appended. Delete it to get the defaults back. Games: MAME-format .zip files in ROMS:/roms/model3 (no BIOS needed).
+			supermodel_libretro.so)
+				cfg_set audio_latency 96
+				pin_big=1
+				supermodel_prep
+				sopt=/mnt/ROMS/galla/model3-core-options.cfg
+				[ -f "$sopt" ] || : >"$sopt" 2>/dev/null
+				if [ -f "$sopt" ]; then
+					for kv in 'supermodel_jit_enable = "enabled"' 'supermodel_resolution = "native"'; do
 						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
 					done
 					cfg_set core_options_path "$sopt"

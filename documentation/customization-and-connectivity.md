@@ -76,7 +76,7 @@ A tap on the power button puts the device to sleep and the next tap wakes it, wi
 
 What happens on a tap, run by `galla-power` (watches the key, started by `/etc/inittab`) and `/usr/bin/galla-suspend`:
 
-1. **pre:** the running emulator (RetroArch, Keisho) or the launcher is frozen with SIGSTOP, the card is synced and the backlight goes off. Nothing is saved or closed, so nothing can be lost or half-loaded. No sleep starts while an update is installing.
+1. **pre:** the running emulator (RetroArch) or the launcher is frozen with SIGSTOP, the card is synced and the backlight goes off. Nothing is saved or closed, so nothing can be lost or half-loaded. No sleep starts while an update is installing.
 2. **deep:** `mem` is written to `/sys/power/state` (suspend-to-RAM, `deep` mode if the kernel offers it). The kernel freezes everything, the hardware watchdog is paused around it, and the call returns when the device wakes.
 3. **post:** backlight and CPU governors are restored, the frozen process continues, the launcher is told it was woken (so its screen timeout restarts), and Wi-Fi is asked to rejoin.
 

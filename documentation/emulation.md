@@ -21,6 +21,8 @@ Libretro cores are in `br2-external/package/emulators/libretro/galla-core-<name>
 | Sega Dreamcast | `.gdi` `.cdi` `.chd` `.cue` `.m3u` | `flycast_libretro.so` | `galla-core-flycast` |
 | Neo Geo AES / MVS | `.neo` | `geolith_libretro.so` | `galla-core-geolith` |
 | Sega / Nintendo Triforce | `.iso` `.gcm` | `dolphin_libretro.so` | `galla-core-dolphin` |
+| Sega Model 1, Model 2 | `.zip` `.7z` | `mame_libretro.so` | `galla-core-mame` |
+| Sega Model 3 | `.zip` | `supermodel_libretro.so` | `galla-core-supermodel` |
 | Game Boy / Color | `.gb` `.gbc` | `gambatte_libretro.so` | `galla-core-gambatte` |
 | Game Boy Advance | `.gba` | `mgba_libretro.so` | `galla-core-mgba` |
 | Mega Drive, Master System, Game Gear, SG-1000, Sega CD | `.md` `.gen` `.smd` `.bin` `.sms` `.gg` `.sg` `.cue` `.chd` `.iso` | `genesis_plus_gx_libretro.so` | `galla-core-genesis-plus-gx` |
@@ -49,14 +51,12 @@ Triforce arcade games run in RetroArch with the **Dolphin libretro core** (`dolp
 - The Mali-G52 and two Cortex-A75 cores are well below what Dolphin is normally run on: some games may not reach full speed.
 - **Upgrading from the standalone Dolphin:** `ROMS:/galla/dolphin.sqfs` is deleted by the next update, the Dolphin Setup entry in Applications is removed, and a game or folder that had Dolphin picked as its core now uses this core. The old `ROMS:/galla/dolphin/` folder is no longer used and can be deleted.
 
-### Sega Model 1 / 2 / 3 (standalone Keisho)
+### Sega Model 1 / 2 / 3 (MAME and Supermodel)
 
-Sega Model 1, 2 and 3 arcade games run in standalone **[Keisho](https://github.com/Keisho-Emu/Keisho)** (pinned to v0.9.64 in `package/emulators/standalone/galla-keisho`).
+Sega Model 1 and 2 run in the **MAME libretro core** (`mame_libretro.so`, package `galla-core-mame`); Model 3 runs in the **Supermodel libretro core** (`supermodel_libretro.so`, package `galla-core-supermodel`). Both are launched by RetroArch like every other system, so save states, shaders, the quit combo and the volume keys work as usual. They replace the old standalone Keisho emulator.
 
-- Keisho draws through SDL3's KMS/DRM backend, so it needs no compositor. It is built with the software and OpenGL ES 3.1 renderers (no Vulkan: Panfrost has none) and is not in the initramfs: `board/rg-rotate/offload-keisho.sh` packs the binary and its data folder into `keisho.sqfs` (staged for `ROMS:/galla/keisho.sqfs`, loop-mounted at `/opt/keisho` by `galla-keisho`).
-- **Software renderer is the default** (the Mali-G52 only has GLES, and Keisho's README recommends software without a strong GPU). Change it in Keisho's menu, or with `--graphics-backend` in `ROMS:/galla/keisho-args`.
-- Games are MAME-style `.zip` sets in `ROMS:/roms/model1/`, `model2/` and `model3/`. Keisho identifies them by CRC32, so one launcher script (`galla-keisho`) serves all three. Parent sets and BIOS zips go in the same folder as the game. Model 1 and 3 fall back to the Model 2 folder when theirs is empty.
-- Everything Keisho saves (`keisho.ini`, NVRAM, save states, screenshots, textures) is in `ROMS:/galla/keisho/`. The log of the last run is `ROMS:/galla/keisho-last.log`.
-- `galla-keisho` pins Keisho to the two fast Cortex-A75 cores (its speed depends on one fast core) and sets the performance governor for the game.
-- **Menu + Select** quits the game (`galla-quitwatch`); Keisho's own Guide (= Menu) + Start also quits. **Menu + A** opens Keisho's settings. *Applications > Keisho Setup* opens its game picker and settings with no game loaded.
-- Optional files in `ROMS:/galla/`: `keisho-args` (extra command-line options), `sdl-gamecontrollerdb.txt` (extra gamepad mappings), `env.sh`.
+- **Games** are MAME-format `.zip` sets in `ROMS:/roms/model1/`, `model2/` and `model3/`. Leave them zipped and un-renamed. For Model 1 and 2, a game's parent set and the BIOS set go in the same folder as the game. Model 3 needs no BIOS: everything is in the game's zips.
+- **MAME core:** current MAME (libretro/mame) built with only `src/mame/sega/model1.cpp` and `model2.cpp` (the `SOURCES=` filter), so it is small and quick to build. It is software rendered, and it needs a recent ROM set (the same era as the pinned MAME), so an old set can report missing or bad files. Model 2 is heavy: some games will not reach full speed on the two Cortex-A75 cores.
+- **Supermodel core:** GLES 3 (New3D renderer). `galla-session` gives it a system folder in `/run/galla` that links to `supermodel/Config/Games.xml` (its ROM database, shipped at `/usr/share/galla/supermodel`). A profile is written once to `ROMS:/galla/model3-core-options.cfg`: the **ARM64 PowerPC recompiler on** (it is marked experimental upstream, but the interpreter is far too slow here; turn it off in Configuration > Emulators if a game misbehaves) and native 496x384. Delete the file to get the defaults back.
+- RetroArch is pinned to the two fast Cortex-A75 cores for both cores, and the D-pad also drives the left stick (like N64 and Dreamcast), so driving games can steer.
+- **Upgrading from Keisho:** a `ROMS:/galla/keisho.sqfs` on the card is deleted by the next update, the *Keisho Setup* entry in Applications is removed, and a game or folder that had Keisho picked as its Core uses the system's default core instead. The old `ROMS:/galla/keisho/` folder (settings, NVRAM, save states) is no longer used and can be deleted; Keisho's NVRAM and states do not carry over to the new cores.

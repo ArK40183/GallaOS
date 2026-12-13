@@ -20,5 +20,7 @@ source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-mupen64pl
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-flycast/Config.in"
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-geolith/Config.in"
 source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-dolphin/Config.in"
+source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-mame/Config.in"
+source "$BR2_EXTERNAL_GALLA_PATH/package/emulators/libretro/galla-core-supermodel/Config.in"
 
 endmenu

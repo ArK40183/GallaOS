@@ -1,0 +1,16 @@
+config BR2_PACKAGE_GALLA_CORE_MAME
+	bool "galla-core-mame (Sega Model 1/2)"
+	depends on BR2_aarch64
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_12
+	select BR2_PACKAGE_HOST_PYTHON3
+	help
+	  Libretro MAME core, built with only the Sega Model 1 and
+	  Sega Model 2 arcade drivers (and what they need), so it stays
+	  small and builds in a fraction of the time of a full MAME.
+	  Upstream is current MAME (libretro/mame); software rendering.
+
+comment "galla-core-mame needs aarch64, a toolchain w/ C++, threads and gcc >= 12"
+	depends on !BR2_aarch64 || !BR2_INSTALL_LIBSTDCPP || \
+		!BR2_TOOLCHAIN_HAS_THREADS || !BR2_TOOLCHAIN_GCC_AT_LEAST_12
