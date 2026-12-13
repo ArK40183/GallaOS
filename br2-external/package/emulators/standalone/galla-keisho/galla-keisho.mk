@@ -5,6 +5,7 @@
 #    (Keisho's BUILDING.md: nothing is downloaded at configure time). SDL3 has no Buildroot package, so the vendored copy
 #    is used; it only gets the KMS/DRM, EGL, ALSA and udev backends whose headers are in the sysroot (libdrm, mesa GBM/EGL,
 #    alsa-lib, udev), which is why those are dependencies. No X11/Wayland here, on purpose.
+#    SDL stops at configure time without X11 or Wayland unless SDL_UNIX_CONSOLE_BUILD=ON says that is intended.
 #  - GLES flavour: the Mali-G52 / Panfrost only has OpenGL ES, so build the ES 3.1 backend and not the desktop GL 4.3 one
 #    (the two are mutually exclusive). Vulkan is off. The software renderer is always built and is what galla-keisho
 #    defaults to: Keisho's README recommends it on anything without a strong GPU.
@@ -34,7 +35,8 @@ GALLA_KEISHO_CONF_OPTS = \
 	-DSM2_BUILD_VULKAN=OFF \
 	-DSM2_BUILD_TESTS=OFF \
 	-DSM2_LTO=OFF \
-	-DSM2_WERROR=OFF
+	-DSM2_WERROR=OFF \
+	-DSDL_UNIX_CONSOLE_BUILD=ON
 
 # Not `cmake --install`: its layout is not what galla-keisho expects. Put the binary in /usr/bin and the working
 # directory (data/ and shaders/, with whatever glslc produced for them) in /usr/share/keisho.
