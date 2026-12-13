@@ -25,6 +25,9 @@
 #    /usr/share/galla/dolphin-emu/Sys; galla-session points the core's system directory at a folder holding a link to it
 #    (ROMS:/bios is FAT, which cannot hold links).
 #  - Out-of-source build; the .so's location in the build tree has moved between releases, so install finds it.
+# Tuning: the game thread runs on the two Cortex-A75 cores (galla-session pins it there), so schedule for them; the
+# "a75.cortex-a55" form keeps the code valid (same ARMv8.2-A ISA) and sensible if GALLA_CPUS=all moves it to the A55s.
+GALLA_CORE_DOLPHIN_TUNE = -mtune=cortex-a75.cortex-a55 -fomit-frame-pointer
 GALLA_CORE_DOLPHIN_VERSION = d735584
 GALLA_CORE_DOLPHIN_SITE = https://github.com/libretro/dolphin.git
 GALLA_CORE_DOLPHIN_SITE_METHOD = git
@@ -57,8 +60,8 @@ GALLA_CORE_DOLPHIN_CONF_OPTS = \
 	-DENABLE_LTO=OFF \
 	-DUSE_DISCORD_PRESENCE=OFF \
 	-DDISTRIBUTOR=GallaOS \
-	-DCMAKE_C_FLAGS="$(TARGET_CFLAGS) -O3 -fno-plt" \
-	-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -O3 -fno-plt"
+	-DCMAKE_C_FLAGS="$(TARGET_CFLAGS) -O3 -fno-plt $(GALLA_CORE_DOLPHIN_TUNE)" \
+	-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -O3 -fno-plt $(GALLA_CORE_DOLPHIN_TUNE)"
 
 define GALLA_CORE_DOLPHIN_INSTALL_TARGET_CMDS
 	so=$$(find $(@D)/buildroot-build -type f \( -name dolphin_libretro.so -o -name libdolphin_libretro.so \) | head -n 1); \

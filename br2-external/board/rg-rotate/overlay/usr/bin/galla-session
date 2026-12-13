@@ -545,6 +545,8 @@ SHEOF
 			#    reported to deadlock on start (black screen, RetroArch stops responding); the CPU then runs on the
 			#    frontend's thread, which is also what this pinning is for. Switch it back on from a PC only to test.
 			#  - hardware renderer at native resolution (x1, 640x528), scaled EFB copies off, shaders not waited for
+			#  - shaders compile asynchronously with "Skip Rendering": no uber shaders (heavy on the Mali-G52) and no stalls while a
+			#    shader builds, at worst an object missing for a frame; the OSD off saves a text pass per frame
 			#  - internal cheats on, so the Mario Kart Arcade GP / GP 2 Gecko codes in Dolphin's Sys/GameSettings apply
 			#  - the CPU core is left at the core's own pick for the architecture (the ARM64 JIT)
 			# Plus audio_latency 96 ms to ride out slow frames. Edit ROMS:/galla/triforce-core-options.cfg from a PC; a key you
@@ -559,7 +561,8 @@ SHEOF
 				if [ -f "$sopt" ]; then
 					for kv in 'dolphin_renderer = "Hardware"' 'dolphin_main_cpu_thread = "disabled"' \
 						'dolphin_efb_scale = "x1 (640 x 528)"' 'dolphin_efb_scaled_copy = "disabled"' \
-						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"'; do
+						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"' \
+						'dolphin_shader_compilation_mode = "a-sync Skip Rendering"' 'dolphin_osd_enabled = "disabled"'; do
 						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
 					done
 					cfg_set core_options_path "$sopt"
