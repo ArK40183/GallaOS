@@ -1,0 +1,15 @@
+libretro: enable internal cheats by default
+
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index 3be4a1f0c0..9229072296 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -241,7 +241,7 @@ static struct retro_core_option_v2_definition option_defs[] = {
+       { "enabled",  nullptr },
+       { nullptr, nullptr }
+     },
+-    "disabled"
++    "enabled"
+   },
+   {
+     Libretro::Options::core::SKIP_GC_BIOS,
