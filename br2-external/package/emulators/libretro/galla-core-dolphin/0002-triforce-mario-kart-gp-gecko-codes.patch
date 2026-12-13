@@ -1,0 +1,111 @@
+Sys: enable Gecko codes for Mario Kart Arcade GP and GP 2 (US)
+
+Needs the core option dolphin_cheats_enabled.
+
+diff --git a/Data/Sys/GameSettings/GKPE82.ini b/Data/Sys/GameSettings/GKPE82.ini
+new file mode 100644
+index 0000000000..b18b06f8f5
+--- /dev/null
++++ b/Data/Sys/GameSettings/GKPE82.ini
+@@ -0,0 +1,14 @@
++# GKPE82 - Mario Kart Arcade GP (Triforce)
++
++[Gecko]
++$Slowdown Fix
++041B2238 60000000
++$Link Check Skip
++04032410 60000000
++$Skip Boot Checks
++040320FC 60000000
++
++[Gecko_Enabled]
++$Slowdown Fix
++$Link Check Skip
++$Skip Boot Checks
+diff --git a/Data/Sys/GameSettings/GKPJ82.ini b/Data/Sys/GameSettings/GKPJ82.ini
+new file mode 100644
+index 0000000000..7532ecb9ea
+--- /dev/null
++++ b/Data/Sys/GameSettings/GKPJ82.ini
+@@ -0,0 +1,14 @@
++# GKPJ82 - Mario Kart Arcade GP (Triforce)
++
++[Gecko]
++$Slowdown Fix
++041B2238 60000000
++$Link Check Skip
++04032410 60000000
++$Skip Boot Checks
++040320FC 60000000
++
++[Gecko_Enabled]
++$Slowdown Fix
++$Link Check Skip
++$Skip Boot Checks
+diff --git a/Data/Sys/GameSettings/GKZE82.ini b/Data/Sys/GameSettings/GKZE82.ini
+new file mode 100644
+index 0000000000..cb6084f439
+--- /dev/null
++++ b/Data/Sys/GameSettings/GKZE82.ini
+@@ -0,0 +1,14 @@
++# GKZE82 - Mario Kart Arcade GP (Triforce)
++
++[Gecko]
++$Slowdown Fix
++041B2238 60000000
++$Link Check Skip
++04032410 60000000
++$Skip Boot Checks
++040320FC 60000000
++
++[Gecko_Enabled]
++$Slowdown Fix
++$Link Check Skip
++$Skip Boot Checks
+diff --git a/Data/Sys/GameSettings/GKZJ82.ini b/Data/Sys/GameSettings/GKZJ82.ini
+new file mode 100644
+index 0000000000..b60e2f590f
+--- /dev/null
++++ b/Data/Sys/GameSettings/GKZJ82.ini
+@@ -0,0 +1,14 @@
++# GKZJ82 - Mario Kart Arcade GP (Triforce)
++
++[Gecko]
++$Slowdown Fix
++041B2238 60000000
++$Link Check Skip
++04032410 60000000
++$Skip Boot Checks
++040320FC 60000000
++
++[Gecko_Enabled]
++$Slowdown Fix
++$Link Check Skip
++$Skip Boot Checks
+diff --git a/Data/Sys/GameSettings/GNLE82.ini b/Data/Sys/GameSettings/GNLE82.ini
+index e54eb93435..a15d246c37 100644
+--- a/Data/Sys/GameSettings/GNLE82.ini
++++ b/Data/Sys/GameSettings/GNLE82.ini
+@@ -39,3 +39,22 @@ EC3F0072 7FC803A6
+ CBE1000C 38210020
+ 60000000 00000000
+ *Requires **Aspect Ratio** set to `Force 16:9` in Dolphin.
++
++[Gecko]
++$Slowdown Fix
++04086150 60000000
++$Link Check Skip
++0402EB6C 60000000
++$Skip Boot Checks
++0402E858 60000000
++$Card Save Hang Fix
++04249958 38000000
++0424995C 980DA504
++04249960 980DA509
++04249964 480000AC
++
++[Gecko_Enabled]
++$Slowdown Fix
++$Link Check Skip
++$Skip Boot Checks
++$Card Save Hang Fix

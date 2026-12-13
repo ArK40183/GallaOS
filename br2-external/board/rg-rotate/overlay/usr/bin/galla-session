@@ -545,6 +545,7 @@ SHEOF
 			#    reported to deadlock on start (black screen, RetroArch stops responding); the CPU then runs on the
 			#    frontend's thread, which is also what this pinning is for. Switch it back on from a PC only to test.
 			#  - hardware renderer at native resolution (x1, 640x528), scaled EFB copies off, shaders not waited for
+			#  - internal cheats on, so the Mario Kart Arcade GP / GP 2 Gecko codes in Dolphin's Sys/GameSettings apply
 			#  - the CPU core is left at the core's own pick for the architecture (the ARM64 JIT)
 			# Plus audio_latency 96 ms to ride out slow frames. Edit ROMS:/galla/triforce-core-options.cfg from a PC; a key you
 			# changed is kept, and a default added in a later GallaOS is appended. Delete it to get the defaults back.
@@ -558,7 +559,7 @@ SHEOF
 				if [ -f "$sopt" ]; then
 					for kv in 'dolphin_renderer = "Hardware"' 'dolphin_main_cpu_thread = "disabled"' \
 						'dolphin_efb_scale = "x1 (640 x 528)"' 'dolphin_efb_scaled_copy = "disabled"' \
-						'dolphin_wait_for_shaders = "disabled"'; do
+						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"'; do
 						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
 					done
 					cfg_set core_options_path "$sopt"
