@@ -385,6 +385,8 @@ SHEOF
 		#  - 4 render threads (the core's default, written out so it is easy to change)
 		# The core options live in ROMS:/galla/saturn-core-options.cfg, created once and never overwritten, so edit it
 		# from a PC (e.g. yabause_frameskip = "disabled", yabause_numthreads = "2"). Delete it to get these defaults back.
+		# Mesa shader cache limit for this launch (reset every game: this loop reuses the shell); Dolphin raises it below
+		mcsize=64M
 		case "${core##*/}" in
 			yabause_libretro.so)
 				cfg_set audio_latency 128
@@ -564,13 +566,16 @@ SHEOF
 			dolphin_libretro.so)
 				cfg_set audio_latency 96
 				pin_big=1
+				# Dolphin builds far more GLES programs than the other cores; 64 MB evicts them mid-game and they recompile (stutter)
+				mcsize=256M
 				dolphin_prep
 				sopt=/mnt/ROMS/galla/triforce-core-options.cfg
 				[ -f "$sopt" ] || : >"$sopt" 2>/dev/null
 				if [ -f "$sopt" ]; then
 					for kv in 'dolphin_renderer = "Hardware"' 'dolphin_main_cpu_thread = "disabled"' \
 						'dolphin_efb_scale = "x1 (640 x 528)"' 'dolphin_efb_scaled_copy = "disabled"' \
-						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"'; do
+						'dolphin_wait_for_shaders = "disabled"' 'dolphin_cheats_enabled = "enabled"' \
+						'dolphin_shader_compilation_mode = "a-sync Skip Rendering"' 'dolphin_osd_enabled = "disabled"'; do
 						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
 					done
 					cfg_set core_options_path "$sopt"
@@ -686,7 +691,7 @@ SHEOF
 				*) ov="MESA_LOADER_DRIVER_OVERRIDE=$t" ;;
 			esac
 			dbase="$(dmesg 2>/dev/null | wc -l)"
-			env $ov SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy MESA_SHADER_CACHE_DIR="$mcache" MESA_SHADER_CACHE_MAX_SIZE=64M XDG_RUNTIME_DIR=/run/galla \
+			env $ov SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy MESA_SHADER_CACHE_DIR="$mcache" MESA_SHADER_CACHE_MAX_SIZE="$mcsize" XDG_RUNTIME_DIR=/run/galla \
 				$PIN $NICE retroarch -v --config "$cfg" $extra "$@" >/run/galla/retroarch.log 2>&1 <>/run/galla/ra.cmd &
 			ra=$!
 			now_cs; t_run=$_u
