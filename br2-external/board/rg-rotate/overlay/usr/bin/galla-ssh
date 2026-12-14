@@ -61,8 +61,9 @@ stop() {
 }
 
 hash_pw() {
-	if command -v mkpasswd >/dev/null 2>&1; then mkpasswd -m sha512 "$1" 2>/dev/null && return 0; fi
-	if command -v openssl >/dev/null 2>&1; then openssl passwd -6 "$1" 2>/dev/null && return 0; fi
+	# "--" / -stdin: a password that starts with "-" must not be taken for an option (it would fail with exit 3)
+	if command -v mkpasswd >/dev/null 2>&1; then mkpasswd -m sha512 -- "$1" 2>/dev/null && return 0; fi
+	if command -v openssl >/dev/null 2>&1; then printf '%s\n' "$1" | openssl passwd -6 -stdin 2>/dev/null && return 0; fi
 	return 1
 }
 

@@ -62,9 +62,16 @@ LBDIR=$GALLA/launchbox
 LBIDX=$LBDIR/index.tsv
 LBZIP=$LBDIR/Metadata.zip.part
 
-# curl wrapper: prints the HTTP status on the last line, body in $TMP.json
+# A trap only runs once the foreground command has finished, so a slow curl would hold up "Stop" (SIGTERM) for up to its
+# --max-time, or minutes for the LaunchBox database. Network calls therefore run in the background and are waited for:
+# wait returns at once when the signal arrives, and stop() kills the call that was running.
+CHILD=""
+bg() { "$@" & CHILD=$!; wait "$CHILD"; _rc=$?; CHILD=""; return $_rc; }
+
+# curl wrapper: sets $code to the HTTP status, body in $TMP.json (not run in $( ) for the reason above)
 api() {   # api <path-and-query>
-	curl -sL --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $KEY" -o "$TMP.json" -w '%{http_code}' "$API$1" 2>/dev/null
+	bg curl -sL --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $KEY" -o "$TMP.json" -w '%{http_code}' "$API$1" >"$TMP.code" 2>/dev/null
+	code=$(cat "$TMP.code" 2>/dev/null)
 }
 
 uri() { printf '%s' "$1" | jq -sRr @uri; }
@@ -114,7 +121,7 @@ raw_name() { printf '%s' "$1" | tr '_' ' ' | sed -e 's/\.[A-Za-z0-9]\{1,4\}$//' 
 lr_try() {   # lr_try <system folder> <name without .png>
 	n=$(printf '%s' "$2" | tr '&*/:`<>?\\|"' '_')
 	rm -f "$TMP.img"
-	curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$LRURL/$(uri "$1")/Named_Boxarts/$(uri "$n").png" 2>/dev/null || return 1
+	bg curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$LRURL/$(uri "$1")/Named_Boxarts/$(uri "$n").png" 2>/dev/null || return 1
 	[ -s "$TMP.img" ] && [ "$(head -c 4 "$TMP.img" | od -An -tx1 | tr -d ' \n')" = 89504e47 ]
 }
 
@@ -179,7 +186,7 @@ lb_update() {
 	mkdir -p "$LBDIR" || return 6
 	status running 0 "$TOTAL" 0 0 "Downloading database"
 	err=5
-	if curl -sfL --connect-timeout 10 --speed-limit 1000 --speed-time 60 -o "$LBZIP" "$LBZIPURL" 2>/dev/null; then
+	if bg curl -sfL --connect-timeout 10 --speed-limit 1000 --speed-time 60 -o "$LBZIP" "$LBZIPURL" 2>/dev/null; then
 		status running 0 "$TOTAL" 0 0 "Reading database"
 		err=6
 		if unzip -p "$LBZIP" Metadata.xml 2>/dev/null | lb_index > "$LBIDX.part" && [ -s "$LBIDX.part" ]; then
@@ -318,8 +325,8 @@ GQ="mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false"
 [ -n "$STYLES" ] && GQ="$GQ&styles=$STYLES"
 [ -n "$DIMS" ] && GQ="$GQ&dimensions=$DIMS"
 
-cleanup() { rm -f "$LIST" "$TMP.json" "$TMP.img" "$TMP.want" "$TMP.match" "$LBZIP" "$LBIDX.part"; }
-stop() { status stopped "$DONE" "$TOTAL" "$SAVED" "$MISSING"; cleanup; exit 0; }
+cleanup() { rm -f "$LIST" "$TMP.json" "$TMP.img" "$TMP.code" "$TMP.want" "$TMP.match" "$LBZIP" "$LBIDX.part"; }
+stop() { [ -n "$CHILD" ] && kill "$CHILD" 2>/dev/null; status stopped "$DONE" "$TOTAL" "$SAVED" "$MISSING"; cleanup; exit 0; }
 trap stop TERM INT
 
 DONE=0; SAVED=0; MISSING=0; FAILS=0
@@ -327,10 +334,10 @@ DONE=0; SAVED=0; MISSING=0; FAILS=0
 # ---- 2. check the key and the connection before touching anything
 status running 0 "$TOTAL" 0 0 "Connecting"
 if [ "$SOURCE" = libretro ]; then
-	code=$(curl -sI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$LRURL/" 2>/dev/null)
+	bg curl -sI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$LRURL/" >"$TMP.code" 2>/dev/null; code=$(cat "$TMP.code" 2>/dev/null)
 	[ "$code" != 000 ] && [ -n "$code" ] || { status nonet 0 "$TOTAL" 0 0; exit 5; }
 elif [ "$SOURCE" = launchbox ]; then
-	code=$(curl -sI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$LBIMG/" 2>/dev/null)
+	bg curl -sI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$LBIMG/" >"$TMP.code" 2>/dev/null; code=$(cat "$TMP.code" 2>/dev/null)
 	[ "$code" != 000 ] && [ -n "$code" ] || { status nonet 0 "$TOTAL" 0 0; exit 5; }
 	lb_update; rc=$?
 	if [ "$rc" != 0 ]; then
@@ -350,7 +357,7 @@ elif [ "$SOURCE" = launchbox ]; then
 	: > "$TMP.match"
 	if [ -s "$TMP.want" ]; then lb_match || { status baddb 0 "$TOTAL" 0 0; cleanup; exit 6; }; fi
 else
-	code=$(api "/search/autocomplete/mario")
+	api "/search/autocomplete/mario"
 	case "$code" in
 		401|403) status badkey 0 "$TOTAL" 0 0; exit 3 ;;
 		200) ;;
@@ -392,7 +399,7 @@ while IFS="$TAB" read -r d f; do
 		ext=$(printf '%s' "${img##*.}" | tr 'A-Z' 'a-z')
 		case "$ext" in png|jpg|jpeg) ;; *) img= ;; esac
 		case "$img" in ''|*..*) MISSING=$((MISSING + 1)); continue ;; esac
-		if curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$LBIMG/$(printf '%s' "$img" | sed 's/ /%20/g')" 2>/dev/null && [ -s "$TMP.img" ]; then
+		if bg curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$LBIMG/$(printf '%s' "$img" | sed 's/ /%20/g')" 2>/dev/null && [ -s "$TMP.img" ]; then
 			FAILS=0
 			out="$ARTDIR$rel.$ext"
 			mkdir -p "${out%/*}"
@@ -406,7 +413,7 @@ while IFS="$TAB" read -r d f; do
 	fi
 
 	# find the game
-	code=$(api "/search/autocomplete/$(uri "$name")")
+	api "/search/autocomplete/$(uri "$name")"
 	if [ "$code" = 401 ] || [ "$code" = 403 ]; then status badkey "$DONE" "$TOTAL" "$SAVED" "$MISSING"; exit 3; fi
 	if [ "$code" != 200 ]; then
 		FAILS=$((FAILS + 1))
@@ -418,14 +425,14 @@ while IFS="$TAB" read -r d f; do
 	[ -n "$id" ] || { MISSING=$((MISSING + 1)); continue; }
 
 	# best grid: PNG first (keeps transparency), then the highest score
-	code=$(api "/grids/game/$id?$GQ")
+	api "/grids/game/$id?$GQ"
 	[ "$code" = 200 ] || { MISSING=$((MISSING + 1)); continue; }
 	url=$(jq -r '.data // [] | sort_by([((.url | test("\\.png$"; "i")) | not), -(.score // 0)]) | .[0].url // empty' "$TMP.json" 2>/dev/null)
 	[ -n "$url" ] || { MISSING=$((MISSING + 1)); continue; }
 
 	ext=png
 	case "$(printf '%s' "$url" | tr 'A-Z' 'a-z')" in *.jpg|*.jpeg) ext=jpg ;; esac
-	if curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$url" 2>/dev/null && [ -s "$TMP.img" ]; then
+	if bg curl -sfL --connect-timeout 10 --max-time 60 -o "$TMP.img" "$url" 2>/dev/null && [ -s "$TMP.img" ]; then
 		out="$ARTDIR$rel.$ext"
 		mkdir -p "${out%/*}"
 		rm -f "$ARTDIR$rel.png" "$ARTDIR$rel.jpg" "$ARTDIR$rel.jpeg"      # never leave an older file that would win over the new one
