@@ -1,15 +1,18 @@
 #!/bin/sh
 # galla-suspend: the sleep / wake sequence behind the power button (run by galla-power; see that for the flow).
-#   pre     freeze the foreground app (game or launcher), flush the card, screen off.   exit 3 = busy (updating), skip
+#   pre     freeze the foreground app (game or launcher), flush the card, screen off.   exit 3 = busy, skip
+#           "pre auto" (the idle timer) also defers while a background job runs (scraper, core install)
 #   deep    suspend-to-RAM and return when woken. exit 0 = it slept and woke.
 #           Anything else (kernel without suspend, a driver said no) leaves a soft sleep: CPU at powersave, and the
 #           next power tap runs "post".
 #   post    screen on, CPU back, unfreeze the app, wake the launcher
 #   now     pre + deep + post in one go, for trying it from a shell: galla-suspend now
 # Log: /run/galla/power.log (copied to ROMS:/galla/power-last.log after each wake).
-# Tuning, in /etc/galla/power.conf or ROMS:/galla/power.conf (sourced, plain sh):  STOP_PROCS="..."
+# Tuning, in /etc/galla/power.conf or ROMS:/galla/power.conf (sourced, plain sh):  STOP_PROCS="..."  BUSY_PROCS="..."
+#   BUSY_AUTO_PROCS="..."  HOOK_TIMEOUT=<seconds>
 # Hooks: *.sh in /etc/galla/suspend.d, /etc/galla/resume.d and the same folders under ROMS:/galla run before sleeping
-# and after waking (e.g. switch Wi-Fi off and on around a sleep). The GALLA_* variables only exist for the host test.
+# and after waking (e.g. switch Wi-Fi off and on around a sleep). A hook that runs longer than HOOK_TIMEOUT is killed,
+# so a stuck one can never keep the device from sleeping or waking. The GALLA_* variables only exist for the host test.
 RUN=${GALLA_RUN:-/run/galla}
 SYSP=${GALLA_SYS_POWER:-/sys/power}
 BLROOT=${GALLA_BACKLIGHT:-/sys/class/backlight}
@@ -19,17 +22,42 @@ ETC=${GALLA_ETC:-/etc/galla}
 LOG=$RUN/power.log
 # processes frozen while asleep: the emulators (RetroArch) and the launcher
 STOP_PROCS="retroarch galla-ui"
+# never sleep (button or timer) while these run: an interrupted update could leave the system half-written
+BUSY_PROCS="galla-update galla-apply-rootfs"
+# the idle timer alone also waits for these (a sleep would cut the transfer); a deliberate power tap still sleeps
+BUSY_AUTO_PROCS="galla-scraper galla-coreinst"
+HOOK_TIMEOUT=5
 mkdir -p "$RUN" 2>/dev/null
 [ -r "$ETC/power.conf" ] && . "$ETC/power.conf"
 [ -r "$ROMS/galla/power.conf" ] && . "$ROMS/galla/power.conf"
+case "$HOOK_TIMEOUT" in ''|*[!0-9]*) HOOK_TIMEOUT=5 ;; esac
+[ "$HOOK_TIMEOUT" -lt 1 ] && HOOK_TIMEOUT=1
 
 log() { echo "$(date +%T 2>/dev/null) $*" >>"$LOG"; }
 uptime_s() { read -r _u _ <"${GALLA_UPTIME:-/proc/uptime}"; echo "${_u%.*}"; }   # counts the time spent suspended too
+run_hook() {
+	sh "$1" >>"$LOG" 2>&1 &
+	_hp=$!; _i=0
+	while kill -0 "$_hp" 2>/dev/null; do
+		if [ "$_i" -ge $((HOOK_TIMEOUT * 10)) ]; then
+			log "hook $1 still running after ${HOOK_TIMEOUT} s, killed"
+			kill "$_hp" 2>/dev/null; sleep 0.2; kill -9 "$_hp" 2>/dev/null
+			return 0
+		fi
+		sleep 0.1; _i=$((_i + 1))
+	done
+	wait "$_hp" 2>/dev/null
+}
 run_hooks() {
 	for _d in "$ETC/$1" "$ROMS/galla/$1"; do
 		[ -d "$_d" ] || continue
-		for _h in "$_d"/*.sh; do [ -f "$_h" ] && { log "hook $_h"; sh "$_h" >>"$LOG" 2>&1; }; done
+		for _h in "$_d"/*.sh; do [ -f "$_h" ] && { log "hook $_h"; run_hook "$_h"; }; done
 	done
+}
+# why the kernel said no: the last driver that failed to suspend (kernels with /sys/power/suspend_stats)
+suspend_diag() {
+	_sd="$SYSP/suspend_stats"; [ -d "$_sd" ] || return 0
+	log "suspend_stats: fail=$(cat "$_sd/fail" 2>/dev/null) last_failed_dev=$(cat "$_sd/last_failed_dev" 2>/dev/null) last_failed_errno=$(cat "$_sd/last_failed_errno" 2>/dev/null)"
 }
 
 # --- screen -----------------------------------------------------------------------------------------------------
@@ -80,7 +108,8 @@ soft_off() {
 
 pre() {
 	: >"$LOG"
-	for _p in galla-update galla-apply-rootfs; do
+	_busy="$BUSY_PROCS"; [ "$1" = auto ] && _busy="$BUSY_PROCS $BUSY_AUTO_PROCS"
+	for _p in $_busy; do
 		if pidof "$_p" >/dev/null 2>&1; then log "busy: $_p is running, not sleeping"; return 3; fi
 	done
 	uptime_s >"$RUN/suspend.t0"
@@ -121,9 +150,11 @@ deep() {
 	done
 	if [ "$_rc" -ne 0 ]; then
 		log "the kernel refused to suspend (see the PM lines below)"
+		suspend_diag
 		soft_on; return 1
 	fi
 	: >"$RUN/suspend.deep"
+	[ -r "$SYSP/pm_wakeup_irq" ] && log "woken by irq $(cat "$SYSP/pm_wakeup_irq" 2>/dev/null)"
 	return 0
 }
 
@@ -159,12 +190,12 @@ post() {
 }
 
 case "$1" in
-	pre)  pre ;;
+	pre)  pre "$2" ;;
 	deep) deep ;;
 	post) post ;;
 	now)
-		pre || exit $?
+		pre "$2" || exit $?
 		if deep; then post; else echo "soft sleep: run 'galla-suspend post' (or tap the power button) to wake"; fi
 		;;
-	*) echo "usage: galla-suspend pre|deep|post|now" >&2; exit 64 ;;
+	*) echo "usage: galla-suspend pre [auto]|deep|post|now" >&2; exit 64 ;;
 esac
