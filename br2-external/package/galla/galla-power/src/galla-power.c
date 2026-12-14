@@ -22,7 +22,8 @@
  * 0 or under 10 = never). When that long has passed without a key event on any input device (gamepad, launcher keys,
  * Bluetooth pads: they are all watched, so it works inside a game too) the same sleep sequence as a button tap runs.
  * The file is read again after every key event and at least every 10 s, so a change applies at once or within
- * seconds. It works whatever the power button is set to. If the sleep is refused because an update is running, the idle timer starts over.
+ * seconds. It works whatever the power button is set to. If the sleep is refused because an update is running (or, for
+ * the timer only, a scrape or core install: it runs "galla-suspend pre auto"), the idle timer starts over.
  *
  * Test mode, for the host test: galla-power -t <file-or-fifo> reads raw struct input_event records from it instead
  * of /dev/input, GALLA_POWER_SCRIPT replaces /usr/bin/galla-suspend, GALLA_POWER_MODE_FILE replaces
@@ -193,7 +194,7 @@ static long idle_ms(void)
 	return t * 1000L;
 }
 
-static int run(const char *arg)
+static int run(const char *arg, const char *arg2)
 {
 	const char *sc = getenv("GALLA_POWER_SCRIPT");
 	int st;
@@ -201,7 +202,7 @@ static int run(const char *arg)
 	if (!sc || !*sc) sc = SCRIPT_DEFAULT;
 	p = fork();
 	if (p < 0) return -1;
-	if (!p) { execl(sc, sc, arg, (char *)NULL); _exit(127); }
+	if (!p) { execl(sc, sc, arg, arg2, (char *)NULL); _exit(127); }
 	while (waitpid(p, &st, 0) < 0)
 		if (errno != EINTR) return -1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
@@ -218,23 +219,23 @@ static void settle(void)
 }
 
 /* the sleep sequence, for a power tap and for the idle timer alike */
-static void sleep_now(void)
+static void sleep_now(int automatic)
 {
 	int rc;
 	wait_release(1500);                                    /* the release edge must not wake the device again */
-	rc = run("pre");
+	rc = run("pre", automatic ? "auto" : NULL);
 	if (rc == 3) {
 		fprintf(stderr, "galla-power: busy, not sleeping\n");
 		ignore_until = now_ms() + 400; last_act = now_ms(); return;
 	}
 	if (rc != 0) {
 		fprintf(stderr, "galla-power: pre failed (%d), undoing\n", rc);
-		run("post"); ignore_until = now_ms() + 400; last_act = now_ms(); return;
+		run("post", NULL); ignore_until = now_ms() + 400; last_act = now_ms(); return;
 	}
-	rc = run("deep");                                      /* blocks for as long as the device sleeps */
+	rc = run("deep", NULL);                                      /* blocks for as long as the device sleeps */
 	if (rc == 0) {
 		fprintf(stderr, "galla-power: resumed\n");
-		run("post");
+		run("post", NULL);
 		state = AWAKE;
 	} else {
 		fprintf(stderr, "galla-power: no deep suspend (%d), soft sleep until the next press\n", rc);
@@ -250,14 +251,14 @@ static void on_press(void)
 
 	if (state == SOFT) {                                   /* soft sleep: this press wakes it */
 		fprintf(stderr, "galla-power: wake (soft)\n");
-		run("post");
+		run("post", NULL);
 		state = AWAKE;
 		settle();
 		return;
 	}
 
 	fprintf(stderr, "galla-power: sleep\n");
-	sleep_now();
+	sleep_now(0);
 }
 
 int main(int argc, char **argv)
@@ -280,7 +281,7 @@ int main(int argc, char **argv)
 			long left = last_act + idle - now_ms();
 			if (left <= 0) {
 				fprintf(stderr, "galla-power: idle for %ld s, sleep\n", idle / 1000);
-				sleep_now();
+				sleep_now(1);
 				continue;
 			}
 			if (left < wait) wait = left;
