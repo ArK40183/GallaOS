@@ -218,12 +218,13 @@ static void apply(unsigned newstate)
 
 static unsigned decode(const unsigned char *fr)
 {
-	unsigned long mask = 0;
+	/* 64-bit on purpose: with mask_bytes=4, "1UL << 32" is undefined where unsigned long is 32 bits (32-bit ARM) */
+	unsigned long long mask = 0;
 	unsigned st = 0;
-	for (int i = 0; i < mask_len; i++) mask |= (unsigned long)fr[mask_off + i] << (8 * i);
+	for (int i = 0; i < mask_len; i++) mask |= (unsigned long long)fr[mask_off + i] << (8 * i);
 	if (invert) mask = ~mask;
 	/* only the bytes the frame really carries count: inverting must not turn the bits above them into held buttons */
-	mask &= (mask_len >= 8) ? ~0UL : ((1UL << (8 * mask_len)) - 1);
+	mask &= (1ULL << (8 * mask_len)) - 1;
 	for (int b = 0; b < MAXBITS; b++)
 		if (bit_key[b] >= 0 && ((mask >> b) & 1)) st |= 1u << bit_key[b];
 	return st;
