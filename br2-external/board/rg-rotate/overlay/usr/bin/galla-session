@@ -581,6 +581,33 @@ SHEOF
 					cfg_set core_options_path "$sopt"
 				fi
 				;;
+			# Sega Model 1 / Model 2 (MAME libretro core, software rendered). Emulation is one heavy thread (i960 / V60 plus the
+			# 68000 sound CPU), so RetroArch is pinned to the two fast Cortex-A75 cores like Dreamcast and Triforce (GALLA_CPUS in
+			# ROMS:/galla/env.sh overrides it, "all" turns it off), with 96 ms of audio latency for slow frames. The D-pad also
+			# drives the left stick (GALLA_STICK_FROM_DPAD=1 above) for the driving games. No core-option profile is written: MAME's
+			# defaults are right, and settings chosen in Configuration > Emulators are merged below. Games are MAME-format .zip sets
+			# in ROMS:/roms/model1 and model2; the parent set and the BIOS set (model1 / model2) go in the same folder.
+			mame_libretro.so)
+				cfg_set audio_latency 96
+				pin_big=1
+				;;
+			# Sega Model 3 (Supermodel, GLES 3 New3D renderer). Needs no BIOS, but needs supermodel/Config/Games.xml in the system
+			# folder (supermodel_prep). Core options: the ARM64 PowerPC recompiler on (experimental upstream, but the interpreter is far
+			# too slow here; turn it off in Configuration > Emulators if a game misbehaves) and native 496x384. Edit
+			# ROMS:/galla/model3-core-options.cfg from a PC (a key you changed is kept); delete it to get the defaults back.
+			supermodel_libretro.so)
+				cfg_set audio_latency 96
+				pin_big=1
+				supermodel_prep
+				sopt=/mnt/ROMS/galla/model3-core-options.cfg
+				[ -f "$sopt" ] || : >"$sopt" 2>/dev/null
+				if [ -f "$sopt" ]; then
+					for kv in 'supermodel_jit_enable = "enabled"' 'supermodel_resolution = "native"'; do
+						grep -q "^${kv%% *}[ =]" "$sopt" 2>/dev/null || printf '%s\n' "$kv" >>"$sopt" 2>/dev/null
+					done
+					cfg_set core_options_path "$sopt"
+				fi
+				;;
 		esac
 		# Per-core settings chosen in Configuration > Emulators (A on a system): ROMS:/galla/core-options/<core>.cfg holds
 		# `key = "value"` lines. They are merged over the option file picked above (a copy in /run/galla, so the profile files
