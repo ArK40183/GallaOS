@@ -8,6 +8,8 @@
 #    compiler wrapper refuses host library paths).
 #  - CFLAGS/CXXFLAGS/LDFLAGS go in through the environment, not the command line: the upstream makefile builds them up with
 #    +=, and a command-line value would throw away its include paths and defines.
+#  - GL_GEOMETRY_SHADER is defined on the compiler command line (GALLA_CORE_SUPERMODEL_GLES_DEFS): the sysroot GLES headers
+#    only have the _OES name for it, and the New3D renderer uses the 3.2 one.
 #  - The 68000 opcode tables (Musashi) are made by a generator that the makefile builds with the target compiler and then
 #    runs. That cannot work when cross compiling, so the pre-build step builds it with the host compiler, runs it, and marks
 #    the output as made, so make skips its own generator rule.
@@ -19,6 +21,9 @@ GALLA_CORE_SUPERMODEL_SITE_METHOD = git
 GALLA_CORE_SUPERMODEL_LICENSE = GPL-3.0+
 GALLA_CORE_SUPERMODEL_LICENSE_FILES = Docs/LICENSE.txt
 GALLA_CORE_SUPERMODEL_DEPENDENCIES = libgles zlib
+# R3DShader.cpp creates a geometry shader with the GLES 3.2 name GL_GEOMETRY_SHADER. The GLES headers in the sysroot stop at
+# 3.0 plus extensions, so only GL_GEOMETRY_SHADER_OES exists; it has the same value (0x8DD9).
+GALLA_CORE_SUPERMODEL_GLES_DEFS = -DGL_GEOMETRY_SHADER=0x8DD9
 
 define GALLA_CORE_SUPERMODEL_PRE_BUILD
 	sed -i 's| -L/usr/lib/aarch64-linux-gnu||' $(@D)/Makefile
@@ -31,7 +36,7 @@ GALLA_CORE_SUPERMODEL_PRE_BUILD_HOOKS += GALLA_CORE_SUPERMODEL_PRE_BUILD
 
 define GALLA_CORE_SUPERMODEL_BUILD_CMDS
 	$(TARGET_MAKE_ENV) \
-		CFLAGS="$(TARGET_CFLAGS) -fno-plt" CXXFLAGS="$(TARGET_CXXFLAGS) -fno-plt" LDFLAGS="$(TARGET_LDFLAGS)" \
+		CFLAGS="$(TARGET_CFLAGS) -fno-plt $(GALLA_CORE_SUPERMODEL_GLES_DEFS)" CXXFLAGS="$(TARGET_CXXFLAGS) -fno-plt $(GALLA_CORE_SUPERMODEL_GLES_DEFS)" LDFLAGS="$(TARGET_LDFLAGS)" \
 		$(MAKE) -C $(@D) platform=aarch64 CC="$(TARGET_CC)" CXX="$(TARGET_CXX)" LD="$(TARGET_CXX)" AR="$(TARGET_AR)"
 endef
 
