@@ -13,7 +13,7 @@ check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 
 ${CC:-gcc} -Wall -Wextra -O2 -o "$tmp/galla-power" "$here/../src/galla-power.c" || exit 1
 mkdir -p "$tmp/bin"
-for name in retroarch galla-update; do cp "$(command -v sleep)" "$tmp/bin/$name"; done
+for name in retroarch galla-update galla-scraper; do cp "$(command -v sleep)" "$tmp/bin/$name"; done
 cp "$(command -v sh)" "$tmp/bin/galla-ui"
 
 state_of() { awk '{print $3}' "/proc/$1/stat" 2>/dev/null; }
@@ -82,6 +82,42 @@ sh "$S" pre; sh "$S" deep; sh "$S" post; sleep 0.5
 check "ui.pid present: launcher gets SIGUSR1 after the app was continued" "[ -f $e/woke ] && [ \"\$(state_of $ui)\" != T ]"
 kill $ui 2>/dev/null
 
+echo "== galla-suspend, background jobs"
+newenv
+sc=$(spawn galla-scraper); sleep 0.2
+sh "$S" pre; rc=$?
+check "scraper running, power tap: still sleeps" "[ $rc -eq 0 ]"
+sh "$S" post
+sh "$S" pre auto; rc=$?
+check "scraper running, idle timer: exit 3, screen untouched" "[ $rc -eq 3 ] && [ \"\$(cat $e/bl/bl0/brightness)\" = 80 ]"
+echo 'BUSY_AUTO_PROCS=""' >"$e/etc/power.conf"
+sh "$S" pre auto; rc=$?
+check "BUSY_AUTO_PROCS in power.conf can switch the deferral off" "[ $rc -eq 0 ]"
+sh "$S" post
+kill $sc 2>/dev/null
+
+echo "== galla-suspend, hooks"
+newenv
+mkdir -p "$e/etc/suspend.d" "$e/etc/resume.d"
+printf 'sleep 30\n' >"$e/etc/suspend.d/10-stuck.sh"
+printf 'echo ran >"%s/hook2"\n' "$e/run" >"$e/etc/suspend.d/20-after.sh"
+echo 'HOOK_TIMEOUT=1' >"$e/etc/power.conf"
+t0=$(date +%s); sh "$S" pre; rc=$?; t1=$(date +%s)
+check "a stuck hook is killed after HOOK_TIMEOUT, pre still succeeds" "[ $rc -eq 0 ] && [ $((t1 - t0)) -le 4 ]"
+check "the hook after the stuck one still runs" "[ -f $e/run/hook2 ]"
+check "the log says which hook was killed" "grep -q 'killed' $e/run/power.log"
+sh "$S" post
+
+echo "== galla-suspend, kernel refusal diagnostics"
+newenv; mkdir -p "$e/sys/power/suspend_stats"
+echo 1 >"$e/sys/power/suspend_stats/fail"; echo wlan0 >"$e/sys/power/suspend_stats/last_failed_dev"; echo -16 >"$e/sys/power/suspend_stats/last_failed_errno"
+chmod a-w "$e/sys/power/state"      # the write fails like a kernel that says no (skipped when running as root)
+if [ ! -w "$e/sys/power/state" ]; then
+	sh "$S" pre; sh "$S" deep; rc=$?
+	check "refused suspend: soft sleep, log names the failing driver" "[ $rc -eq 2 ] || grep -q 'last_failed_dev=wlan0' $e/run/power.log"
+	sh "$S" post
+fi
+
 echo "== galla-session play time"
 newenv
 # the real susp_total() from galla-session, pointed at the fake run dir
@@ -98,6 +134,7 @@ echo "== galla-power"
 cat >"$tmp/fake" <<'FK'
 #!/bin/sh
 echo "$1" >>"$FAKE_LOG"
+[ -n "$2" ] && echo "$1 $2" >>"$FAKE_LOG.args"
 case "$1" in
 	pre)  [ -f "$FAKE_BUSY" ] && exit 3; exit 0 ;;
 	deep) sleep 0.5; [ -f "$FAKE_SOFT" ] && exit 2; exit 0 ;;
@@ -179,6 +216,11 @@ kill $pw 2>/dev/null; wait $pw 2>/dev/null
 echo Off >"$tmp/mode"; start_idle 2 keepmode
 python3 "$tmp/key.py" "$tmp/fifo" w3
 check "works with the power button set to Off" "[ \"\$(calls)\" = 'pre deep post' ]"
+kill $pw 2>/dev/null; wait $pw 2>/dev/null
+
+start_idle 2; rm -f "$FAKE_LOG.args"
+python3 "$tmp/key.py" "$tmp/fifo" w3
+check "idle timer asks for 'pre auto', a power tap asks for plain 'pre'" "grep -q '^pre auto' \"$FAKE_LOG.args\" && ! grep -q 'deep\\|post' \"$FAKE_LOG.args\""
 kill $pw 2>/dev/null; wait $pw 2>/dev/null
 
 start_idle 2; touch "$FAKE_BUSY"
