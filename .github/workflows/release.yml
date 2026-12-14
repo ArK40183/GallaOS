@@ -188,6 +188,9 @@ jobs:
         id: build
         run: |
           export BR2_DL_DIR="$PWD/dl"
+          # The runner image exports ANDROID_NDK_* pointing at /usr/local/lib/android, which "Free disk space" deleted.
+          # libretro/mame's Makefile.libretro sees the variable, checks the path and stops ("path ... does not exist!").
+          unset ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK ANDROID_NDK_LATEST_HOME
           make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" -j"$(nproc)"
 
       - name: Compiler cache stats
