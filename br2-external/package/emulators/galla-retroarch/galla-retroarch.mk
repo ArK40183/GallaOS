@@ -16,6 +16,13 @@ GALLA_RETROARCH_PKG_CONFIG_ENV = \
 
 GALLA_RETROARCH_EGL_FLAGS = -DEGL_NO_X11 -DMESA_EGL_NO_X11_HEADERS
 GALLA_RETROARCH_CPPFLAGS = -I$(STAGING_DIR)/usr/include
+# The frontend runs the video/audio path every frame, so build it at -O3 (last flag wins over Buildroot's -O2) with no PLT
+# indirection, like the cores.
+GALLA_RETROARCH_OPT = -O3 -fno-plt
+
+# Features this build never uses. Each one is passed as --disable-<name> only when this RetroArch version's configure
+# actually knows the option (checked against qb/config.params.sh), so a renamed or removed option can never break the build.
+GALLA_RETROARCH_DISABLE = cheevos accessibility microphone online_updater update_assets update_cores v4l2 libusb dbus langextra
 GALLA_RETROARCH_LDFLAGS = -L$(STAGING_DIR)/usr/lib -L$(STAGING_DIR)/lib
 
 # RetroArch's configure/qb scripts hardcode host search paths such as
@@ -49,12 +56,17 @@ GALLA_RETROARCH_PRE_CONFIGURE_HOOKS += GALLA_RETROARCH_NONBLOCK_STDIN
 # chain / hw-render framebuffer handling (render target formats, VAO state) is the GLES2 one, so GLSL shaders did not
 # show on those cores while software cores (Game Boy, SNES ...) were fine.
 define GALLA_RETROARCH_CONFIGURE_CMDS
-	cd $(@D) && $(TARGET_CONFIGURE_OPTS) \
+	cd $(@D) && galla_off=""; \
+	for o in $(GALLA_RETROARCH_DISABLE); do \
+		u=$$(echo $$o | tr a-z A-Z); \
+		grep -q "^HAVE_$$u=" qb/config.params.sh 2>/dev/null && galla_off="$$galla_off --disable-$$o"; \
+	done; \
+	$(TARGET_CONFIGURE_OPTS) \
 		$(GALLA_RETROARCH_PKG_CONFIG_ENV) \
 		BR_COMPILER_PARANOID_UNSAFE_PATH= \
 		CPPFLAGS="$(GALLA_RETROARCH_CPPFLAGS)" \
-		CFLAGS="$(TARGET_CFLAGS) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
-		CXXFLAGS="$(TARGET_CXXFLAGS) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
+		CFLAGS="$(TARGET_CFLAGS) $(GALLA_RETROARCH_OPT) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
+		CXXFLAGS="$(TARGET_CXXFLAGS) $(GALLA_RETROARCH_OPT) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
 		LDFLAGS="$(GALLA_RETROARCH_LDFLAGS)" \
 		./configure \
 		--prefix=/usr \
@@ -64,7 +76,7 @@ define GALLA_RETROARCH_CONFIGURE_CMDS
 		--disable-pulse --disable-oss --disable-jack \
 		--disable-qt --disable-sdl --enable-sdl2 \
 		--disable-videocore \
-		--disable-ffmpeg --disable-discord --disable-networking \
+		--disable-ffmpeg --disable-discord --disable-networking $$galla_off \
 		|| { tail -n 60 $(@D)/config.log; exit 1; }
 endef
 
@@ -73,8 +85,8 @@ define GALLA_RETROARCH_BUILD_CMDS
 		$(GALLA_RETROARCH_PKG_CONFIG_ENV) \
 		BR_COMPILER_PARANOID_UNSAFE_PATH= \
 		CPPFLAGS="$(GALLA_RETROARCH_CPPFLAGS)" \
-		CFLAGS="$(TARGET_CFLAGS) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
-		CXXFLAGS="$(TARGET_CXXFLAGS) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
+		CFLAGS="$(TARGET_CFLAGS) $(GALLA_RETROARCH_OPT) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
+		CXXFLAGS="$(TARGET_CXXFLAGS) $(GALLA_RETROARCH_OPT) -I$(STAGING_DIR)/usr/include $(GALLA_RETROARCH_EGL_FLAGS)" \
 		LDFLAGS="$(GALLA_RETROARCH_LDFLAGS)" \
 		$(MAKE) -C $(@D) V=1
 endef
