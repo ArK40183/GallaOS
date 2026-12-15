@@ -1,0 +1,54 @@
+libretro: optional frame cap (GALLA_FPS_CAP)
+
+When the GALLA_FPS_CAP environment variable is set (galla-session sets it to 30 for Triforce), only every
+Nth frame is handed to the frontend, N = round(core refresh rate / cap). The others are reported as duplicate
+frames, so the output is a steady cap while emulation keeps full speed.
+
+diff --git a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
+index 1a42fb754..70805d4fe 100644
+--- a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
++++ b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
+@@ -6,6 +6,13 @@
+ #include "DolphinLibretro/Common/Options.h"
+ #include "DolphinLibretro/VideoContexts/ContextStatus.h"
+ #include "DolphinLibretro/Video.h"
++#include <cmath>
++#include <cstdlib>
++
++namespace Libretro
++{
++extern double g_core_refresh_rate;  // Main.cpp (declared in Audio.h, which has no include guard)
++}
+ 
+ GLContextLR::GLContextLR()
+ {
+@@ -48,9 +55,28 @@ bool GLContextLR::Initialize(const WindowSystemInfo& wsi, bool stereo, bool core
+   return true;
+ }
+ 
++// GallaOS: frame cap. GALLA_FPS_CAP (set by galla-session, e.g. 30) limits how many frames are handed to the
++// frontend per second. The game keeps running at full speed; only every Nth frame is presented, the others are
++// reported as duplicates, so the output is a steady 30 fps instead of an uneven 40-60. 0 / unset = no cap.
++static unsigned GetPresentDivider()
++{
++  static const int cap = [] {
++    const char* v = std::getenv("GALLA_FPS_CAP");
++    return v ? std::atoi(v) : 0;
++  }();
++  if (cap <= 0)
++    return 1;
++  const double rate = Libretro::g_core_refresh_rate > 0.0 ? Libretro::g_core_refresh_rate : 60.0;
++  const long n = std::lround(rate / cap);
++  return n < 1 ? 1u : static_cast<unsigned>(n);
++}
++
+ void GLContextLR::Swap()
+ {
+-  Libretro::Video::video_cb(VideoCommon::g_is_duplicate_frame ? nullptr : RETRO_HW_FRAME_BUFFER_VALID,
++  static unsigned s_frame = 0;
++  const unsigned divider = GetPresentDivider();
++  const bool skip = divider > 1 && (s_frame++ % divider) != 0;
++  Libretro::Video::video_cb((VideoCommon::g_is_duplicate_frame || skip) ? nullptr : RETRO_HW_FRAME_BUFFER_VALID,
+         m_backbuffer_width, m_backbuffer_height, 0);
+ }
+ 
