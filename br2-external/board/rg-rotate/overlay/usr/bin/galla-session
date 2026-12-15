@@ -271,6 +271,7 @@ while :; do
 		stick=0
 		case "${core##*/}" in mupen64plus_next_libretro.so|parallel_n64_libretro.so|flycast_libretro.so|dolphin_libretro.so|mame_libretro.so|supermodel_libretro.so) stick=1 ;; esac
 		pin_big=0
+		tf_fps=""
 		# galla-input-cfg reads sysfs, runs awk and may reload udev rules; its answer only changes when the pad, the first-boot
 		# mapping or the stick mode does, so a launch with the same inputs reuses the last one.
 		isum="$(cat /mnt/ROMS/galla/inputmap /sys/class/input/input*/name /sys/class/input/input*/capabilities/key 2>/dev/null | cksum 2>/dev/null)"
@@ -562,10 +563,14 @@ SHEOF
 			#  - the CPU core is left at the core's own pick for the architecture (the ARM64 JIT)
 			# Plus audio_latency 96 ms to ride out slow frames. Edit ROMS:/galla/triforce-core-options.cfg from a PC; a key you
 			# changed is kept, and a default added in a later GallaOS is appended. Delete it to get the defaults back.
+			# 30 fps lock: the core presents only every other frame (patch 0004 in galla-core-dolphin, driven by GALLA_FPS_CAP), so the
+			# picture is a steady 30 fps instead of an uneven 40-60 on this GPU; the game itself keeps its normal speed.
+			# GALLA_FPS_CAP=0 in ROMS:/galla/env.sh turns the lock off, another number (e.g. 20) changes it.
 			# Firmware: ROMS:/bios/segaboot.gcm (see dolphin_prep above). Games: ROMS:/roms/triforce, one decrypted .iso per game.
 			dolphin_libretro.so)
 				cfg_set audio_latency 96
 				pin_big=1
+				tf_fps=30
 				# Dolphin builds far more GLES programs than the other cores; 64 MB evicts them mid-game and they recompile (stutter)
 				mcsize=256M
 				dolphin_prep
@@ -632,6 +637,8 @@ SHEOF
 		# Optional per-device environment (e.g. "export MESA_LOADER_DRIVER_OVERRIDE=panfrost"), editable from a PC.
 		# (checked in a subshell first so a typo in the file cannot take the session down)
 		[ -f /mnt/ROMS/galla/env.sh ] && ( . /mnt/ROMS/galla/env.sh ) >/dev/null 2>&1 && . /mnt/ROMS/galla/env.sh
+		# Triforce 30 fps lock (see the Dolphin profile above); an env.sh value, 0 included, wins over the default.
+		[ -n "$tf_fps" ] && export GALLA_FPS_CAP="${GALLA_FPS_CAP:-$tf_fps}"
 		# CPU pinning (Dreamcast only by default): GALLA_CPUS="6,7" picks the cores, "all" disables it.
 		PIN=""; pcpus=""
 		if [ -n "$GALLA_CPUS" ]; then [ "$GALLA_CPUS" != all ] && pcpus="$GALLA_CPUS"
