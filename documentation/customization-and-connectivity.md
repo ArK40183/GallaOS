@@ -30,9 +30,9 @@ The menu name is the file name (`my-shader.glsl` shows as "My shader"). To set a
 
 ## Wi-Fi
 
-**Configuration > Connectivity** has the Wi-Fi controls: **Wi-Fi** (on/off, remembered across boots), **Network** and **IP address** (live status), **Join network** (scans, pick a network with A, type the password on the on-screen keyboard; X rescans) and **Forget network**. Open networks join without a password. In the password keyboard Select = shift, **Y = symbols page**, X = delete, Start = join.
+**Configuration > Connectivity** has the Wi-Fi controls: **Wi-Fi** (on/off, remembered across boots), **Network** and **IP address** (live status), **Join network** (scans, pick a network with A, type the password on the on-screen keyboard; X rescans) **Forget network** and **Test connection**. Open networks join without a password. In the password keyboard Select = shift, **Y = symbols page**, X = delete, Start = join.
 
-It is a thin layer over `wpa_supplicant` + `udhcpc`, driven by `/usr/bin/galla-wifi` (`status|on|off|scan|connect|forget`) and started at boot by `S36galla-wifi`. The saved network and the on/off flag live on the card in `ROMS:/galla/wpa_supplicant.conf` and `ROMS:/galla/wifi`. The interface is assumed to be `wlan0`; it needs the Unisoc WCN Wi-Fi driver from the kernel tree plus the firmware already in the overlay (`wcnmodem.bin`, `sprd/wifi_board_config*.ini`). If the driver does not create `wlan0` the page shows "No chip found".
+It is a thin layer over `wpa_supplicant` + `udhcpc`, driven by `/usr/bin/galla-wifi` (`status|on|off|scan|connect|forget|test`) and started at boot by `S36galla-wifi`. The saved network and the on/off flag live on the card in `ROMS:/galla/wpa_supplicant.conf` and `ROMS:/galla/wifi`. The interface is assumed to be `wlan0`; it needs the Unisoc WCN Wi-Fi driver from the kernel tree plus the firmware already in the overlay (`wcnmodem.bin`, `sprd/wifi_board_config*.ini`). **Test connection** (`galla-wifi test`) checks the link in three steps and reports the first one that fails: the router (gateway ping), the internet (ping 1.1.1.1, then 8.8.8.8) and DNS (resolving github.com). Exit codes: 0 ok, 1 Wi-Fi off, 2 not connected, 3 router unreachable, 4 no internet, 5 DNS failed. If the driver does not create `wlan0` the page shows "No chip found".
 
 ### Bluetooth
 
