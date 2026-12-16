@@ -3,9 +3,9 @@ GALLA_GAMEMENU_SITE = $(BR2_EXTERNAL_GALLA_PATH)/package/galla/galla-gamemenu/sr
 GALLA_GAMEMENU_SITE_METHOD = local
 GALLA_GAMEMENU_DEPENDENCIES = zlib
 
-# the panel uses the launcher's pixel font: take the one generated for galla-ui so the two never drift apart
+# the panel uses the launcher's pixel font: take the one generated for mustard-ui so the two never drift apart
 define GALLA_GAMEMENU_COPY_FONT
-	cp $(BR2_EXTERNAL_GALLA_PATH)/package/galla/galla-ui/src/galla-pixel.h $(@D)/galla-pixel.h
+	cp $(BR2_EXTERNAL_GALLA_PATH)/package/galla/mustard-ui/src/mustard-pixel.h $(@D)/mustard-pixel.h
 endef
 GALLA_GAMEMENU_POST_RSYNC_HOOKS += GALLA_GAMEMENU_COPY_FONT
 

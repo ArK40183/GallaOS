@@ -4,7 +4,7 @@
  * The pad is not a kernel input device: its buttons are reported by a controller on a UART. This reads fixed-length
  * state frames from that UART and mirrors them through /dev/uinput as a gamepad with the same 17 keys RG OS exposes
  * (BTN_SOUTH 304 ... BTN_DPAD_RIGHT 547). Always registering all 17 keys keeps the joydev button numbers fixed at
- * 0-16, which is what retroarch.cfg's defaults and galla-input-cfg expect; galla-ui reads the same evdev codes.
+ * 0-16, which is what retroarch.cfg's defaults and galla-input-cfg expect; mustard-ui reads the same evdev codes.
  *
  * The virtual pad only appears once a valid frame has been decoded, so a wrong layout never shadows a working pad.
  *

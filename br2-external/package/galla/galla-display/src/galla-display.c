@@ -27,7 +27,7 @@
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
-#include "galla-pixel.h"
+#include "mustard-pixel.h"
 #pragma GCC diagnostic pop
 
 #define LW 240
@@ -39,7 +39,7 @@
 typedef struct { unsigned char r, g, b; } Rgb;
 
 /* The art is authored in reds; the launcher's color schemes turn the hue of those reds while keeping each color's
- * brightness. Same table and same math as galla-ui.c / galla-gamemenu.c. */
+ * brightness. Same table and same math as mustard-ui.c / galla-gamemenu.c. */
 static const struct { const char *name; int hue; float sat; } THEMES[] = {
 	{ "Crimson", 0, 1.f },   { "Orange", 28, 1.f },  { "Gold", 48, 1.f },
 	{ "Green", 135, .85f },  { "Teal", 182, .9f },   { "Blue", 223, .9f },

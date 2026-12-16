@@ -34,12 +34,12 @@ Hotkeys while **holding Menu**: Start exit, Select RetroArch menu, R1/L1 save/lo
 - Audio needs the AGDSP firmware (included) and a working mixer state. Save a working one with `alsactl store -f /mnt/ROMS/galla/asound.state`; it is restored on boot.
 - RetroArch uses Mesa panfrost with a software fallback; the Mali path is untested on this kernel. The menu is CPU-rendered and unaffected, though fast scrolling can tear without vsync.
 - Updates replace only the kernel/OS and DTB; U-Boot and the SPL are flashed by hand.
-- `galla-ui/tests/run.sh` (PC screenshots of every screen) currently fails to build because its SDL stand-in lacks some newer calls.
+- `mustard-ui/tests/run.sh` (PC screenshots of every screen) currently fails to build because its SDL stand-in lacks some newer calls.
 
 ## Frontend source
 
-The SDL2 launcher is maintained separately at https://github.com/GallaOS/GallaOS-Frontend.
-The Buildroot `galla-ui` package fetches that repository's `main` branch during every clean
+The SDL2 launcher is maintained separately at https://github.com/GallaOS/GallaOS-Mustard.
+The Buildroot `mustard-ui` package fetches that repository's `main` branch during every clean
 package build, then compiles the launcher as part of the normal GallaOS image build.
 
 ## License
@@ -49,6 +49,6 @@ GallaOS's own code (launcher, splash/watchdog, session scripts, Buildroot packag
 
 ## Frontend source and tests
 
-The launcher source lives in the separate [GallaOS-Frontend repository](https://github.com/GallaOS/GallaOS-Frontend), not in the GallaOS main source tree. The repository contains `src/galla-ui.c`, generated pixel-font/icon headers, host-side SDL mocks and tests under `tests/`, and the pixel-asset generator under `tools/`.
+The launcher source lives in the separate [GallaOS-Mustard repository](https://github.com/GallaOS/GallaOS-Mustard), not in the GallaOS main source tree. The repository contains `src/mustard-ui.c`, generated pixel-font/icon headers, host-side SDL mocks and tests under `tests/`, and the pixel-asset generator under `tools/`.
 
-The GallaOS Buildroot `galla-ui` package fetches and compiles the frontend as part of the normal system image build. Frontend-specific behavior should be checked against that repository; system services and device integration remain part of the GallaOS main repository.
+The GallaOS Buildroot `mustard-ui` package fetches and compiles the frontend as part of the normal system image build. Frontend-specific behavior should be checked against that repository; system services and device integration remain part of the GallaOS main repository.
