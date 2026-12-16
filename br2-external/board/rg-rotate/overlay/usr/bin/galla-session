@@ -250,10 +250,10 @@ while :; do
 			rsz="$(wc -c <"$rom" 2>/dev/null)"
 			case "$rsz" in ''|*[!0-9]*) ;; *) [ "$rsz" -le 33554432 ] && prefetch "$rom" ;; esac
 		fi
-		# Configuration > Emulators > Core loader. "relish" runs the core in Relish, GallaOS' own small libretro loader (no
-		# RetroArch, no menu, no side-menu overlay); the choice is a one-word file on the card. Relish exits 3 when it cannot
+		# Configuration > Emulators > Core loader. "gallium" runs the core in Gallium, GallaOS' own small libretro loader (no
+		# RetroArch, no menu, no side-menu overlay); the choice is a one-word file on the card. Gallium exits 3 when it cannot
 		# run this core or content (GL-rendered cores, zipped content): that launch carries on to RetroArch below.
-		if [ "$sys" != "retroarch" ] && [ -x /usr/bin/relish ] && [ "$(cat /mnt/ROMS/galla/loader 2>/dev/null)" = "relish" ]; then
+		if [ "$sys" != "retroarch" ] && [ -x /usr/bin/gallium ] && [ "$(cat /mnt/ROMS/galla/loader 2>/dev/null)" = "gallium" ]; then
 			rm -f /run/galla/gamemenu/gamemenu.cfg /run/galla/gamemenu/.key
 			# the sound card RetroArch gets (galla-audio-prep runs once per boot), handed to SDL's ALSA driver
 			if [ -s /run/galla/audio.dev ]; then
@@ -264,16 +264,16 @@ while :; do
 			fi
 			perf_on
 			env SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=alsa AUDIODEV="${adev:-default}" XDG_RUNTIME_DIR=/run/galla \
-				$NICE /usr/bin/relish "$core" "$rom" >/run/galla/relish.log 2>&1 &
+				$NICE /usr/bin/gallium "$core" "$rom" >/run/galla/gallium.log 2>&1 &
 			rl=$!
 			wait "$rl" 2>/dev/null; rlrc=$?
 			perf_off
 			if [ "$rlrc" != 3 ]; then
-				cp /run/galla/relish.log /mnt/ROMS/galla/relish-last.log 2>/dev/null
+				cp /run/galla/gallium.log /mnt/ROMS/galla/gallium-last.log 2>/dev/null
 				[ "$rlrc" != 0 ] && sleep 3
 				continue
 			fi
-			echo "relish handed over (${core##*/}): $(tail -n 1 /run/galla/relish.log)" >>/run/galla/ladder.log
+			echo "gallium handed over (${core##*/}): $(tail -n 1 /run/galla/gallium.log)" >>/run/galla/ladder.log
 		fi
 		prefetch "$(command -v retroarch)"
 		perf_on     # before the config work below, so that runs at full clock too
