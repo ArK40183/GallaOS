@@ -19,7 +19,7 @@
  *                      the plain ones (see ov_slide / ov_move), and the daemon plays them only if the rendered cfg has
  *                      them, so ROMS:/galla/menu-anim containing 0 gives the old static menu (fewer images, quicker launch).
  *
- * The panel is real UI, not shipped artwork: `galla-gamemenu --render <dir> [title]` draws it with Mustard's own widgets
+ * The panel is real UI, not shipped artwork: `galla-gamemenu --render <dir> [title]` draws it with Xenon's own widgets
  * (gradient background and embers, header, list rows, button-cap footer, pixel font and the launcher's saved color scheme) from the item table below
  * and writes the screens and the overlay cfg. galla-session runs it before every game, so the menu follows the item table and shows the game's name.
  * Add an entry to ITEMS (and a case in menu_pick) and the panel, the screen count and the navigation follow.
@@ -48,7 +48,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#include "mustard-pixel.h"   /* the launcher's font (copied next to this file by the package) */
+#include "xenon-pixel.h"   /* the launcher's font (copied next to this file by the package) */
 
 #define FIFO      "/run/galla/ra.cmd"
 #define RA_LOG    "/run/galla/retroarch.log"
@@ -93,7 +93,7 @@ static struct {
 
 
 /* ---- panel renderer ----
- * Mustard's own widgets, ported 1:1 from mustard-ui.c: the same 240x240 logical canvas, palette (tinted by the launcher's
+ * Xenon's own widgets, ported 1:1 from xenon-ui.c: the same 240x240 logical canvas, palette (tinted by the launcher's
  * saved color scheme), pixel-rounded boxes with hard drop shadows, 1px text shadow, bold title, header rule, list rows
  * (accent box + light border on the selection, striped rows otherwise) and the footer with white button caps. It is
  * written scaled up 3x (nearest) to the Rotate's 720x720 screen, so RetroArch shows it 1:1 with no smoothing. */
@@ -101,7 +101,7 @@ static struct {
 #define SCALE   3
 #define PANEL_W 132
 #define MARGIN  8
-#define ROW_H   24                      /* Mustard's "Large" list row */
+#define ROW_H   24                      /* Xenon's "Large" list row */
 #define LIST_Y  40
 #define FOOT_Y  (LOGICAL - MARGIN - 11)
 #ifndef ROMS_ROOT
@@ -111,7 +111,7 @@ static struct {
 
 typedef struct { uint8_t r, g, b; } Rgb;
 
-/* Mustard's color schemes: the art is red, the others turn its hue while keeping each color's brightness */
+/* Xenon's color schemes: the art is red, the others turn its hue while keeping each color's brightness */
 static const struct { const char *name; int hue; float sat; } THEMES[] = {
 	{ "Crimson", 0, 1.f },   { "Orange", 28, 1.f },  { "Gold", 48, 1.f },
 	{ "Green", 135, .85f },  { "Teal", 182, .9f },   { "Blue", 223, .9f },
@@ -265,7 +265,7 @@ static void run(const char *s, int sc, Rgb c, int x, int y, int bold, int a)
 	}
 }
 
-/* y is the top of the capitals; drawn with Mustard's 1-logical-pixel shadow */
+/* y is the top of the capitals; drawn with Xenon's 1-logical-pixel shadow */
 static void text(const char *s, int sc, Rgb c, int x, int y, int fl)
 {
 	int w;
@@ -343,7 +343,7 @@ static void draw_header(const char *title)
 	}
 }
 
-/* The list, as Mustard's draw_list: the selected row is an accent box with a light border and a shadow, the others are
+/* The list, as Xenon's draw_list: the selected row is an accent box with a light border and a shadow, the others are
  * striped. `selpos` is the highlighted row as a number, so an in-between value draws the bar part way between two rows
  * (the text colour follows the nearest row). */
 static void draw_rows(float selpos)
@@ -370,7 +370,7 @@ static void draw_footer(const Hint *h, int n)
 	draw_hints(h, n, MARGIN, FOOT_Y);
 }
 
-/* Mustard's background: a black-to-accent diagonal gradient (bright top-left), ordered-dithered into a 6-color ramp,
+/* Xenon's background: a black-to-accent diagonal gradient (bright top-left), ordered-dithered into a 6-color ramp,
  * with its drifting embers frozen in place (a still frame: an overlay cannot animate). The gradient is sampled over
  * the full 240-wide screen, so the panel shows the same left slice the launcher does. */
 static void backdrop(void)
@@ -411,7 +411,7 @@ static void paint_base(const char *title)
 
 	memset(canvas, 0, sizeof(canvas));
 	rect_a(PANEL_W, 0, 3, LOGICAL, K_BLACK, 120);          /* panel's drop shadow onto the game */
-	backdrop();                                            /* panel: Mustard's dithered gradient + embers */
+	backdrop();                                            /* panel: Xenon's dithered gradient + embers */
 	rect(PANEL_W - 2, 0, 1, LOGICAL, K_REDM);              /* accent edge, as the header rule */
 	rect(PANEL_W - 1, 0, 1, LOGICAL, K_BLACK);
 	draw_header(title);
