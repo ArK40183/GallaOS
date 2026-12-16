@@ -7,7 +7,7 @@
 #           next power tap runs "post".
 #   post    screen on, CPU back, unfreeze the app, wake the launcher
 #   now     pre + deep + post in one go, for trying it from a shell: galla-suspend now
-# Log: /run/galla/power.log (copied to ROMS:/galla/power-last.log after each wake).
+# Log: /run/galla/power.log (copied to ROMS:/logs/power-last.log after each wake).
 # Tuning, in /etc/galla/power.conf or ROMS:/galla/power.conf (sourced, plain sh):  STOP_PROCS="..."  BUSY_PROCS="..."
 #   BUSY_AUTO_PROCS="..."  HOOK_TIMEOUT=<seconds>
 # Hooks: *.sh in /etc/galla/suspend.d, /etc/galla/resume.d and the same folders under ROMS:/galla run before sleeping
@@ -185,7 +185,7 @@ post() {
 	run_hooks resume.d
 	log "post done"
 	{ echo "-- kernel PM messages"; dmesg 2>/dev/null | grep -i -E "PM:|suspend|resume|wakeup|wake-up" | tail -n 40; } >>"$LOG" 2>/dev/null
-	[ -d "$ROMS/galla" ] && cp "$LOG" "$ROMS/galla/power-last.log" 2>/dev/null
+	[ -d "$ROMS" ] && { mkdir -p "$ROMS/logs"; cp "$LOG" "$ROMS/logs/power-last.log"; } 2>/dev/null
 	return 0
 }
 

@@ -9,14 +9,14 @@
 # Image and DTB are replaced on the GALLA boot partition. The tar is validated first and the boot files are swapped in with
 # copy-then-rename, so a bad tar or a failed copy leaves the old system intact.
 # The tar is always removed (applied) or renamed to update.tar.failed (rejected),
-# so a bad update can never boot-loop. Log: ROMS:/update/update.log
+# so a bad update can never boot-loop. Log: ROMS:/logs/update.log
 
 ROMS=/mnt/ROMS
 BOOT=/mnt/GALLA
 UPD=$ROMS/update
 TAR=$UPD/update.tar
 STAGE=$UPD/.staging
-LOG=$UPD/update.log
+LOG=$ROMS/logs/update.log
 DTB=ums512-rg-rotate.dtb
 MIN_BATT=25
 WD=""
@@ -116,6 +116,7 @@ prepare_ram() {
 
 run() {
 	mountpoint -q "$ROMS" || exit 0
+	mkdir -p "$ROMS/logs" || exit 0
 	mountpoint -q "$BOOT" && BOOT_PRE=1
 	mkdir -p "$UPD"
 	rm -f "$UPD/rootfs.squashfs.pending"

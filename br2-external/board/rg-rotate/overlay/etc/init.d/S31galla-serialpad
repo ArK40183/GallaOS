@@ -1,7 +1,7 @@
 #!/bin/sh
 # Start the serial-pad bridge after the ROMS card is mounted (S30) so ROMS:/galla/serialpad.conf can override the
 # built-in config, and before galla-session starts the launcher. Log: /run/galla/serialpad.log (copied into
-# ROMS:/galla/retroarch-last.log by galla-session).
+# ROMS:/logs/retroarch-last.log by galla-session).
 BIN=/usr/bin/galla-serialpad
 PIDF=/run/galla/serialpad.pid
 case "$1" in

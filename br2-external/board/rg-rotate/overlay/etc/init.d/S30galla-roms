@@ -116,6 +116,22 @@ setup() {
 		fi
 	fi
 
+	# All persistent system diagnostics belong in ROMS:/logs (not alongside user data).
+	mkdir -p "$MNT/logs"
+	# Migrate logs written by older versions without overwriting newer files.
+	for olddir in "$MNT/galla" "$MNT/update"; do
+		[ -d "$olddir" ] || continue
+		for logfile in "$olddir"/*.log; do
+			[ -f "$logfile" ] || continue
+			[ -e "$MNT/logs/${logfile##*/}" ] || mv "$logfile" "$MNT/logs/${logfile##*/}" 2>/dev/null
+		done
+	done
+	# Preserve mount/partition diagnostics that were collected before ROMS became available.
+	for logfile in /run/galla/*.log; do
+		[ -f "$logfile" ] || continue
+		cp -f "$logfile" "$MNT/logs/${logfile##*/}" 2>/dev/null
+	done
+
 	# RetroArch configs live on ROMS so they can be edited; seeded from the system, refreshed on a new release.
 	mkdir -p "$MNT/galla/config" "$MNT/galla/cores"
 	new=0; cmp -s /etc/galla-release "$MNT/galla/config/.release" || new=1
@@ -174,7 +190,7 @@ setup() {
 		# built-in logo: recolor it to the color scheme chosen in Settings > Customisation (a no-op for Crimson)
 		/usr/bin/galla-display theme >/dev/null 2>&1 &
 	fi
-	# what the display did during boot, for when the panel shows garbage: ROMS:/galla/display-boot.log
+	# what the display did during boot, for when the panel shows garbage: ROMS:/logs/display-boot.log
 	( {
 		echo "== dmesg (display / memory / initramfs lines) =="
 		dmesg 2>/dev/null | grep -i -E 'drm|sprd|dpu|dsi|panel|backlight|pwm|framebuffer|fb[0-9]|simple|reserved|initramfs|unpack|Freeing' | tail -n 150
@@ -185,7 +201,7 @@ setup() {
 		for c in /sys/class/drm/card*-*; do [ -e "$c/status" ] && { printf '%s: ' "${c##*/}"; cat "$c/status"; cat "$c/modes" 2>/dev/null | head -n3; }; done
 		echo "== iomem reserved =="; grep -i -E 'reserved|framebuffer|Kernel' /proc/iomem 2>&1
 		echo "== cmdline =="; cat /proc/cmdline
-	} > "$MNT/galla/display-boot.log" 2>&1 ) &
+	} > "$MNT/logs/display-boot.log" 2>&1 ) &
 	[ "$created" = 1 ] && status "created" || status "ok"
 }
 
