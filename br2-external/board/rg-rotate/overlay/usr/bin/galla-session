@@ -367,9 +367,26 @@ GMEOF
 		# Color scheme from Settings > Customisation, applied to RetroArch's menu (absent = stock colors).
 		[ -f /mnt/ROMS/galla/rgui-theme.cfg ] && printf '%s\n' 'rgui_menu_color_theme = "0"' \
 			'rgui_menu_theme_preset = "/mnt/ROMS/galla/rgui-theme.cfg"' >>"$cfg"
-		# Show FPS from Settings > General (ROMS:/galla/showfps = 1): RetroArch's on-screen frame counter.
+		# On-screen performance HUD. The old showfps file remains supported; overlay.conf adds the other
+		# RetroArch OSD counters without changing the in-game pause-menu image overlay.
+		overlay_cfg=/mnt/ROMS/galla/overlay.conf
+		[ -f "$overlay_cfg" ] || overlay_cfg=/etc/galla/overlay.conf
+		overlay_get() {
+			awk -F= -v key="$1" '$1 ~ /^[[:space:]]*#/ { next }
+				{ k=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", k); if (k == key) {
+					v=substr($0, index($0, "=") + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v); print v; exit
+				} }' "$overlay_cfg" 2>/dev/null
+		}
+		overlay_bool() { case "$1" in 1|true|yes|on) echo true ;; *) echo false ;; esac; }
 		showfps=""; [ -f /mnt/ROMS/galla/showfps ] && read -r showfps < /mnt/ROMS/galla/showfps
-		[ "$showfps" = 1 ] && echo 'fps_show = "true"' >>"$cfg"
+		[ "$showfps" = 1 ] && cfg_set fps_show true
+		for hud in fps_show framecount_show statistics_show memory_show core_status_enable; do
+			val="$(overlay_get "$hud")"
+			[ -n "$val" ] || continue
+			cfg_set "$hud" "$(overlay_bool "$val")"
+		done
+		interval="$(overlay_get fps_update_interval)"
+		case "$interval" in ''|*[!0-9]*) ;; *) [ "$interval" -ge 1 ] && [ "$interval" -le 60 ] && cfg_set fps_update_interval "$interval" ;; esac
 		# Shader from Settings > Customisation (ROMS:/galla/shader = a shader name, "none" = pass-through). Every shader found in
 		# /usr/share/galla/shaders (built in) and ROMS:/galla/shaders (the SD card, wins on a name clash) is gathered into
 		# /run/galla/shaders, which is also what the in-game menu's Shader item cycles through (RetroArch's SHADER_NEXT).
