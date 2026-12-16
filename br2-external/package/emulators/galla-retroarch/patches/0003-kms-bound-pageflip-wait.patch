@@ -1,21 +1,32 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 Subject: [PATCH] gfx: drm: bound page-flip waits to prevent shutdown hangs
 
-Bound blocking DRM page-flip waits so a lost event cannot hang RetroArch
-indefinitely during frame waits or KMS context teardown.
+Use a finite timeout for blocking KMS page-flip waits and report a timeout
+instead of waiting forever if the DRM event is lost.
 
+---
+ gfx/drivers_context/drm_ctx.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/gfx/drivers_context/drm_ctx.c b/gfx/drivers_context/drm_ctx.c
 --- a/gfx/drivers_context/drm_ctx.c
 +++ b/gfx/drivers_context/drm_ctx.c
-@@ -487,2 +487,4 @@ static bool gfx_ctx_drm_wait_flip(gfx_ctx_drm_data_t *drm, bool block)
-    if (block)
+@@ -1,2 +1,5 @@
+-   if (block)
 -      timeout = -1;
-+      /* One second is well above a normal vblank interval and lets
-+       * shutdown recover if a display driver loses the page-flip event. */
++   if (block)
++   {
++      /* Cap the wait so shutdown cannot hang if the DRM event is lost. */
 +      timeout = 1000;
-@@ -495,2 +498,6 @@ static bool gfx_ctx_drm_wait_flip(gfx_ctx_drm_data_t *drm, bool block)
-    if (drm->waiting_for_flip)
++   }
+@@ -1,2 +1,6 @@
+-   if (drm->waiting_for_flip)
+-      return true;
++   if (drm->waiting_for_flip)
 +   {
 +      if (block)
-+         RARCH_WARN("[KMS]: Timed out waiting for page flip; continuing to avoid a permanent hang.\\n");
-       return true;
++         RARCH_WARN("[KMS]: Timed out waiting for page flip; continuing to avoid a permanent hang.\n");
++      return true;
 +   }
+-- 
+2.43.0
