@@ -27,20 +27,22 @@ By joining our [Discord Server](https://discord.gg/PmQeRvpGa), you can help grow
 
 ## Documentation
 
-- [Overview and features](docs/overview.md)
-- [Build, install, and update](docs/getting-started.md)
-- [ROMs and launcher](docs/roms-and-launcher.md)
-- [Emulators, cores, and BIOS](docs/emulation.md)
-- [Customization and connectivity](docs/customization-and-connectivity.md)
-- [Boot and runtime architecture](docs/system-architecture.md)
-- [Troubleshooting and development](docs/troubleshooting-and-development.md)
+Read the full [GallaOS documentation](https://gallaos.github.io/docs/) on the project website.
+
+- [Overview and features](https://gallaos.github.io/docs/overview.html)
+- [Build, install, and update](https://gallaos.github.io/docs/getting-started.html)
+- [ROMs and launcher](https://gallaos.github.io/docs/roms-and-launcher.html)
+- [Emulators, cores, and BIOS](https://gallaos.github.io/docs/emulation.html)
+- [Customization and connectivity](https://gallaos.github.io/docs/customization-and-connectivity.html)
+- [Boot and runtime architecture](https://gallaos.github.io/docs/system-architecture.html)
+- [Troubleshooting and development](https://gallaos.github.io/docs/troubleshooting-and-development.html)
 
 ## Important boot requirements
 
 - The SD card's **GALLA partition must remain partition 2**; U-Boot scans `mmc 1:2`.
 - The stock SPL does not boot from the SD card. [A custom SPL](https://github.com/beebono/rg-rotate-linux) on the
   eMMC is required unless one is already installed and configured to scan the SD card.
-- Do not use an empty `uboot` partition. See the [boot guide](docs/getting-started.md)
+- Do not use an empty `uboot` partition. See the [boot guide](https://gallaos.github.io/docs/getting-started.html)
   before writing an image.
 
 ## License
