@@ -11,7 +11,7 @@ Copy games to `ROMS:/roms/` from a PC. Put them in the root, in a folder, or in 
 
 ## Launcher
 
-Mustard is the pixel-art SDL2 frontend, maintained in the separate [Mustard frontend repository](https://github.com/GallaOS/GallaOS-Mustard). The interface is drawn with SDL's software renderer on a logical 240x240 canvas and integer-scaled for the display. It normally presents directly to `/dev/fb0`; if framebuffer access is unavailable, it falls back to an SDL texture. Set `MUSTARD_UI_VIDEO=sdl` to force that fallback. The pixel font and icon artwork are compiled into the frontend.
+Xenon is the pixel-art SDL2 frontend, maintained in the separate [Xenon frontend repository](https://github.com/GallaOS/GallaOS-Xenon). The interface is drawn with SDL's software renderer on a logical 240x240 canvas and integer-scaled for the display. It normally presents directly to `/dev/fb0`; if framebuffer access is unavailable, it falls back to an SDL texture. Set `XENON_UI_VIDEO=sdl` to force that fallback. The pixel font and icon artwork are compiled into the frontend.
 
 | Tile | Opens |
 | --- | --- |
@@ -39,7 +39,7 @@ Controls: D-pad moves, **A** selects/opens, **B** goes back (up one folder when 
 
 Optional cover art: put it in `ROMS:/artwork/` using the same path as the ROM, with `.png` (or `.jpg`/`.jpeg`) added after the full ROM file name, extension included. The Customisation > Artwork setting switches between Pixelated (scaled to the launcher's logical canvas) and Full resolution presentation. For example `ROMS:/roms/gb/gigidy/mario.gb` gets `ROMS:/artwork/gb/gigidy/mario.gb.png`. Because the ROM's own extension is kept, `mario.gb`, `mario.nes` and `mario.sfc` in the same folder can each have their own art. It is shown beside the selected game. The older flat `ROMS:/galla/covers/<rom file name without extension>.png` still works as a fallback; games without art get a generated card. Favourites, history, play counts, settings and overrides live in `ROMS:/galla/`.
 
-Font and icon art are maintained in the separate frontend repository. Edit `tools/gen-pixel-assets.py` there and run it to regenerate `src/mustard-pixel.h`.
+Font and icon art are maintained in the separate frontend repository. Edit `tools/gen-pixel-assets.py` there and run it to regenerate `src/xenon-pixel.h`.
 
 ## Apps
 

@@ -1,9 +1,9 @@
-config BR2_PACKAGE_MUSTARD_UI
-	bool "mustard-ui"
+config BR2_PACKAGE_XENON_UI
+	bool "xenon-ui"
 	select BR2_PACKAGE_SDL2
 	select BR2_PACKAGE_SDL2_IMAGE
 	select BR2_PACKAGE_GALLA_COREINST
 	help
-	  Mustard, the pixel-art game launcher frontend (SDL2/KMSDRM),
+	  Xenon, the pixel-art game launcher frontend (SDL2/KMSDRM),
 	  drawn on a 240x240 integer-scaled canvas for the 1:1 RG Rotate
 	  screen. The font and icons are built in, no TTF needed.

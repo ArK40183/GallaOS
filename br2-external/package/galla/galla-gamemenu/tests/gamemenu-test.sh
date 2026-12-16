@@ -3,5 +3,5 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-${CC:-gcc} -Wall -Wextra -O2 -I"$here/../../mustard-ui/src" -o "$tmp/t" "$here/gamemenu-test.c" -lz -lm
+${CC:-gcc} -Wall -Wextra -O2 -I"$here/../../xenon-ui/src" -o "$tmp/t" "$here/gamemenu-test.c" -lz -lm
 "$tmp/t"

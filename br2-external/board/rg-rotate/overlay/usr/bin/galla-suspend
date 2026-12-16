@@ -21,7 +21,7 @@ ROMS=${GALLA_ROMS:-/mnt/ROMS}
 ETC=${GALLA_ETC:-/etc/galla}
 LOG=$RUN/power.log
 # processes frozen while asleep: the emulators (RetroArch) and the launcher
-STOP_PROCS="retroarch gallium mustard-ui"
+STOP_PROCS="retroarch gallium xenon-ui"
 # never sleep (button or timer) while these run: an interrupted update could leave the system half-written
 BUSY_PROCS="galla-update galla-apply-rootfs"
 # the idle timer alone also waits for these (a sleep would cut the transfer); a deliberate power tap still sleeps
@@ -174,7 +174,7 @@ post() {
 	# The launcher blanks itself after a while without button presses; a power tap counts as one (and wakes it).
 	# Only signalled when it says it handles SIGUSR1 (it writes ui.pid then), an older build would die from it.
 	_u=$(cat "$RUN/ui.pid" 2>/dev/null)
-	[ -n "$_u" ] && [ "$(cat "/proc/$_u/comm" 2>/dev/null)" = mustard-ui ] && kill -USR1 "$_u" 2>/dev/null
+	[ -n "$_u" ] && [ "$(cat "/proc/$_u/comm" 2>/dev/null)" = xenon-ui ] && kill -USR1 "$_u" 2>/dev/null
 	# the radios have been through a suspend: ask Wi-Fi to rejoin its network
 	if [ -f "$RUN/suspend.deep" ]; then
 		rm -f "$RUN/suspend.deep"

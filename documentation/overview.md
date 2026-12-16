@@ -6,7 +6,7 @@ emulation experience.
 
 ## Frontend
 
-The SDL2 launcher is maintained separately in [GallaOS-Mustard](https://github.com/GallaOS/GallaOS-Mustard) and is fetched by the GallaOS Buildroot package during a clean package build.
+The SDL2 launcher is maintained separately in [GallaOS-Xenon](https://github.com/GallaOS/GallaOS-Xenon) and is fetched by the GallaOS Buildroot package during a clean package build.
 
 ## Kernel
 

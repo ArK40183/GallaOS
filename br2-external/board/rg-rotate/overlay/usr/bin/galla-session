@@ -207,7 +207,7 @@ repjob=""
 while :; do
 	add_playtime      # the game that just ended, however it was run; before the launcher reads the file
 	rm -f /run/galla/launch
-	/usr/bin/mustard-ui
+	/usr/bin/xenon-ui
 	rc=$?
 
 	if [ -s /run/galla/launch ]; then

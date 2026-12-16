@@ -3,7 +3,7 @@
 #
 # Layout = the RG Rotate layout of RG OS (RGOS): RetroPad B = BTN_SOUTH 304, A = BTN_EAST 305, X = BTN_NORTH 307,
 # Y = BTN_WEST 308, L/R 310/311, L2/R2 312/313, L3/R3 317/318, Select 314, Start 315, Menu 316, D-pad 544-547.
-# mustard-ui reads the same raw evdev key codes, so the launcher and RetroArch agree.
+# xenon-ui reads the same raw evdev key codes, so the launcher and RetroArch agree.
 #
 # RetroArch's joypad drivers (linuxraw/joydev, sdl2, udev) do NOT take raw key codes: they number the buttons a pad
 # actually has 0,1,2,... in key-code order (RGOS gets fixed numbers 0-16 only because its input hub re-creates the
