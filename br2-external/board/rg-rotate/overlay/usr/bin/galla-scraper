@@ -270,7 +270,6 @@ lb_match() {
 	' "$TMP.want" "$LBIDX" "$LBIDX" "$LBIDX" > "$TMP.match"
 }
 
-has_art() { for e in png jpg jpeg; do [ -s "$ARTDIR$1.$e" ] && return 0; done; return 1; }
 
 # write ROMS:/metadata/<rom path>.txt for every matched game in $TMP.match
 lb_meta() {
@@ -295,6 +294,8 @@ lb_meta() {
 		}
 	}' "$TMP.match" "$LBIDX"
 }
+
+has_art() { for e in png jpg jpeg; do [ -s "$ARTDIR$1.$e" ] && return 0; done; return 1; }
 
 # ---- 1. which ROM files, and which system each one belongs to. This mirrors the launcher (xenon-ui scan_dir / resolve_sys):
 # every file below roms/ counts, however deep; its system is the override set with Select (on the file or a parent folder),
@@ -356,9 +357,21 @@ if [ "$SOURCE" = libretro ] || [ "$SOURCE" = launchbox ]; then          # system
 	mv -f "$LIST.new" "$LIST"
 fi
 sort -u "$LIST" -o "$LIST"
+OVERWRITE=$(cfg overwrite); META=$(cfg metadata); META_OK=0
+# scraped = it has artwork and (where LaunchBox covers the system) a metadata file; deleting either brings it back
+is_scraped() {   # is_scraped <system dir> <rom path relative to roms/>
+	has_art "$2" && { [ "$META" = 0 ] || [ -z "$(lb_system "$1")" ] || [ -e "$METADIR$2.txt" ]; }
+}
+if [ "$OVERWRITE" != 1 ]; then                     # only unscraped games are processed and counted
+	while IFS="$TAB" read -r d f; do
+		is_scraped "$d" "${f#$ROMDIR}" || printf '%s\t%s\n' "$d" "$f"
+	done < "$LIST" > "$LIST.new"
+	mv -f "$LIST.new" "$LIST"
+fi
 TOTAL=$(wc -l < "$LIST" | tr -d ' ')
+[ "$TOTAL" = 0 ] && { status done 0 0 0 0; rm -f "$LIST"; exit 0; }
 
-STYLES=$(cfg styles); DIMS=$(cfg dimensions); OVERWRITE=$(cfg overwrite)
+STYLES=$(cfg styles); DIMS=$(cfg dimensions)
 GQ="mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false"
 [ -n "$STYLES" ] && GQ="$GQ&styles=$STYLES"
 [ -n "$DIMS" ] && GQ="$GQ&dimensions=$DIMS"
@@ -386,7 +399,6 @@ else
 	esac
 fi
 
-META=$(cfg metadata)
 if [ "$SOURCE" = launchbox ] || [ "$META" != 0 ]; then
 	lb_update; rc=$?
 	if [ "$rc" != 0 ] && [ "$SOURCE" = launchbox ]; then          # other sources carry on without metadata
@@ -399,7 +411,7 @@ if [ "$SOURCE" = launchbox ] || [ "$META" != 0 ]; then
 		while IFS="$TAB" read -r d f; do
 			rel=${f#$ROMDIR}; base=${f##*/}
 			[ -n "$(lb_system "$d")" ] || continue
-			if [ "$OVERWRITE" != 1 ] && has_art "$rel" && { [ "$META" = 0 ] || [ -s "$METADIR$rel.txt" ]; }; then continue; fi
+			if [ "$OVERWRITE" != 1 ] && is_scraped "$d" "$rel"; then continue; fi
 			name=$(ovr_name "$f"); [ -n "$name" ] || name=$(clean_name "$base")
 			case "$base" in *"(Europe"*|*"(E)"*) reg=eu ;; *"(Japan)"*|*"(J)"*) reg=jp ;; *) reg=us ;; esac
 			printf '%s\t%s\t%s\t%s\n' "$f" "$(lb_system "$d")" "$reg" "$name" >> "$TMP.want"
@@ -407,7 +419,7 @@ if [ "$SOURCE" = launchbox ] || [ "$META" != 0 ]; then
 		: > "$TMP.match"
 		if [ -s "$TMP.want" ]; then
 			if lb_match; then
-				[ "$META" = 0 ] || lb_meta
+				[ "$META" = 0 ] || { lb_meta && META_OK=1; }
 			elif [ "$SOURCE" = launchbox ]; then
 				status baddb 0 "$TOTAL" 0 0; cleanup; exit 6
 			fi
@@ -492,6 +504,14 @@ while IFS="$TAB" read -r d f; do
 	fi
 	sleep 0.2 2>/dev/null || true                                           # be gentle with the API
 done < "$LIST"
+
+# artwork but nothing on LaunchBox: leave an empty metadata file so the game is not scraped again
+if [ "$META_OK" = 1 ]; then
+	while IFS="$TAB" read -r d f; do
+		rel=${f#$ROMDIR}; out=$METADIR$rel.txt
+		[ -n "$(lb_system "$d")" ] && has_art "$rel" && [ ! -e "$out" ] && mkdir -p "${out%/*}" && : > "$out"
+	done < "$LIST"
+fi
 
 cleanup
 status done "$DONE" "$TOTAL" "$SAVED" "$MISSING"
