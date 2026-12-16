@@ -21,7 +21,7 @@ ROMS=${GALLA_ROMS:-/mnt/ROMS}
 ETC=${GALLA_ETC:-/etc/galla}
 LOG=$RUN/power.log
 # processes frozen while asleep: the emulators (RetroArch) and the launcher
-STOP_PROCS="retroarch relish mustard-ui"
+STOP_PROCS="retroarch gallium mustard-ui"
 # never sleep (button or timer) while these run: an interrupted update could leave the system half-written
 BUSY_PROCS="galla-update galla-apply-rootfs"
 # the idle timer alone also waits for these (a sleep would cut the transfer); a deliberate power tap still sleeps
