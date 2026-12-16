@@ -15,14 +15,14 @@ The **Configuration > General Settings** page includes timezone, 12-/24-hour clo
 
 ## Shaders
 
-Pick one under **Configuration > Customisation > Shader** (Left/Right or A), or cycle them from the in-game menu. Built in: Off, LCD grid and DMG (Game Boy).
+Pick one under **Configuration > Customisation > Shader** (Left/Right or A), or cycle them from the in-game menu. Built in: Off, LCD grid, LCD 3x and DMG (Game Boy).
 
 Shaders are found automatically, with nothing to register:
 
 - **On the SD card:** drop a single-pass `.glsl`, plus any files it uses, into `ROMS:/galla/shaders/`. A bare `.glsl` gets a single-pass preset generated for it. A card shader with the same name as a built-in one replaces it.
-- **In the source tree:** put the same files in `br2-external/board/rg-rotate/overlay/usr/share/galla/shaders/`.
+- **In the source tree:** put the same files in `the [GallaOS-Radon repository](https://github.com/GallaOS/GallaOS-Radon)`.
 
-The menu name is the file name (`my-shader.glsl` shows as "My shader"). To set a nicer one, put `// galla-name: My Shader` in the first lines of the `.glsl`. Shaders must be GLSL ES 1.00 (see `lcd-grid.glsl` for the layout). They apply to hardware-rendered cores (N64, Dreamcast) too, because RetroArch is built with GLES3 support (`--enable-opengles3`). At game start `galla-session` copies both folders into `/run/galla/shaders`, which RetroArch cycles through.
+The menu name is the file name (`my-shader.glsl` shows as "My shader"). To set a nicer one, put `// galla-name: My Shader` in the first lines of the `.glsl`. Shaders must be GLSL ES 1.00 (see `lcd-grid.glsl` for the layout). They apply to hardware-rendered cores (N64, Dreamcast) too, because RetroArch is built with GLES3 support (`--enable-opengles3`). The built-in files are installed from the standalone GallaOS-Radon repository to `/usr/share/galla/shaders`. At game start `galla-session` copies both folders into `/run/galla/shaders`, which RetroArch cycles through.
 
 ## Boot logo
 

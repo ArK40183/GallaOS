@@ -1,0 +1,5 @@
+config BR2_PACKAGE_GALLA_SHADERS
+	bool "galla-shaders"
+	help
+	  Built-in GLSL ES shaders for GallaOS, fetched from
+	  https://github.com/GallaOS/GallaOS-Radon.

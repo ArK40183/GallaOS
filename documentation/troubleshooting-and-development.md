@@ -52,3 +52,6 @@ GallaOS's own code (launcher, splash/watchdog, session scripts, Buildroot packag
 The launcher source lives in the separate [GallaOS-Xenon repository](https://github.com/GallaOS/GallaOS-Xenon), not in the GallaOS main source tree. The repository contains `src/xenon-ui.c`, generated pixel-font/icon headers, host-side SDL mocks and tests under `tests/`, and the pixel-asset generator under `tools/`.
 
 The GallaOS Buildroot `xenon-ui` package fetches and compiles the frontend as part of the normal system image build. Frontend-specific behavior should be checked against that repository; system services and device integration remain part of the GallaOS main repository.
+
+
+The built-in GLSL collection is maintained separately in [GallaOS-Radon](https://github.com/GallaOS/GallaOS-Radon). The `galla-shaders` Buildroot package fetches its `main` branch and installs the files under `/usr/share/galla/shaders`.
