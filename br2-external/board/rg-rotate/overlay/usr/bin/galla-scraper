@@ -22,6 +22,10 @@
 # Artwork goes where the launcher looks for it: ROMS:/artwork/<same path as the ROM under roms/>.png, with the ROM's
 # own extension kept (roms/gb/x/mario.gb -> artwork/gb/x/mario.gb.png). Games that already have artwork are skipped.
 #
+# Metadata (rating, year, genre, developer, publisher, players, description) comes from the LaunchBox database for every
+# source and goes to ROMS:/metadata/<same path as the ROM>.txt as key=value lines. It needs the database download above;
+# add metadata=0 to scraper.cfg to skip it.
+#
 # Status line (tab separated):  state  done  total  saved  missing  current-game
 #   state = running | done | stopped | badkey | nokey | nonet | baddb
 # Exit codes: 0 finished, 2 no key, 3 key rejected, 5 no connection, 6 LaunchBox database unusable (bad file or card full).
@@ -33,6 +37,7 @@ CORES=$GALLA/config/cores.conf
 OVR=$GALLA/overrides
 ROMDIR=$ROMS/roms
 ARTDIR=$ROMS/artwork
+METADIR=$ROMS/metadata
 RUN=/run/galla
 STATUS=$RUN/scraper-status
 LIST=$RUN/scraper-list
@@ -59,7 +64,7 @@ LRURL=https://thumbnails.libretro.com
 LBZIPURL=https://gamesdb.launchbox-app.com/Metadata.zip
 LBIMG=https://images.launchbox-app.com
 LBDIR=$GALLA/launchbox
-LBIDX=$LBDIR/index.tsv
+LBIDX=$LBDIR/index2.tsv
 LBZIP=$LBDIR/Metadata.zip.part
 
 # A trap only runs once the foreground command has finished, so a slow curl would hold up "Stop" (SIGTERM) for up to its
@@ -164,7 +169,16 @@ lb_system() {
 lb_index() {
 	awk '
 	function val(s) { sub(/^[^>]*>/, "", s); sub(/<\/[A-Za-z]+>[ \t\r]*$/, "", s); gsub(/\t/, " ", s); return s }
-	/^[ \t]*<(Game|GameImage|GameAlternateName)>[ \t\r]*$/ { id = name = plat = alt = type = reg = file = ""; next }
+	/^[ \t]*<(Game|GameImage|GameAlternateName)>[ \t\r]*$/ { id = name = plat = alt = rate = year = dev = pub = genre = players = desc = type = reg = file = ""; next }
+	indesc { desc = substr(desc " " $0, 1, 1000); if (/<\/Overview>/) { indesc = 0; sub(/<\/Overview>.*/, "", desc) } next }
+	/^[ \t]*<Overview>/ { desc = $0; sub(/^[^>]*>/, "", desc); if (!sub(/<\/Overview>.*/, "", desc)) indesc = 1; desc = substr(desc, 1, 1000); gsub(/\t/, " ", desc); next }
+	/^[ \t]*<CommunityRating>/ { rate = val($0); next }
+	/^[ \t]*<ReleaseYear>/     { year = val($0); next }
+	/^[ \t]*<ReleaseDate>/     { if (year == "") year = substr(val($0), 1, 4); next }
+	/^[ \t]*<Developer>/       { dev = val($0); next }
+	/^[ \t]*<Publisher>/       { pub = val($0); next }
+	/^[ \t]*<Genres>/          { genre = val($0); next }
+	/^[ \t]*<MaxPlayers>/      { players = val($0); next }
 	/^[ \t]*<DatabaseID>/    { id = val($0); next }
 	/^[ \t]*<Name>/          { name = val($0); next }
 	/^[ \t]*<Platform>/      { plat = val($0); next }
@@ -172,7 +186,7 @@ lb_index() {
 	/^[ \t]*<Type>/          { type = val($0); next }
 	/^[ \t]*<Region>/        { reg = val($0); next }
 	/^[ \t]*<FileName>/      { file = val($0); next }
-	/^[ \t]*<\/Game>/              { print "G\t" id "\t" plat "\t" name; next }
+	/^[ \t]*<\/Game>/              { gsub(/[\t\r]/, " ", desc); print "G\t" id "\t" plat "\t" name "\t" rate "\t" year "\t" genre "\t" dev "\t" pub "\t" players "\t" desc; next }
 	/^[ \t]*<\/GameAlternateName>/ { print "A\t" id "\t" alt; next }
 	/^[ \t]*<\/GameImage>/         { if (type ~ /Box - (Front|3D)/) print "I\t" id "\t" type "\t" reg "\t" file; next }
 	/<\/LaunchBox>/ { complete = 1 }
@@ -252,11 +266,35 @@ lb_match() {
 			if (!(u[i] in best) || r < best[u[i]]) { best[u[i]] = r; img[u[i]] = $5 }
 		}
 	}
-	END { for (i = 1; i <= count; i++) print path[i] "\t" img[i] }
+	END { for (i = 1; i <= count; i++) print path[i] "\t" img[i] "\t" game[i] }
 	' "$TMP.want" "$LBIDX" "$LBIDX" "$LBIDX" > "$TMP.match"
 }
 
 has_art() { for e in png jpg jpeg; do [ -s "$ARTDIR$1.$e" ] && return 0; done; return 1; }
+
+# write ROMS:/metadata/<rom path>.txt for every matched game in $TMP.match
+lb_meta() {
+	while IFS="$TAB" read -r f rest; do d=${f%/*}; printf '%s\n' "$METADIR${d#$ROMDIR}"; done < "$TMP.match" | sort -u |
+		while IFS= read -r d; do mkdir -p "$d"; done
+	ROOT=$ROMDIR OUT=$METADIR awk -F'\t' '
+	function clean(s) {
+		gsub(/&#xD;|&#xA;|&#13;|&#10;/, " ", s); gsub(/&apos;|&#39;|’|‘/, "\047", s); gsub(/&quot;|“|”/, "\"", s)
+		gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&amp;/, "\\&", s); gsub(/—|–/, "-", s); gsub(/…/, "...", s); gsub(/  +/, " ", s)
+		return s
+	}
+	function put(k, v) { if (v != "") print k "=" clean(v) > out }
+	NR == FNR { if ($3 != "") users[$3] = users[$3] "\n" $1; next }
+	$1 == "G" && ($2 in users) {
+		n = split(users[$2], u, "\n")
+		for (i = 2; i <= n; i++) {
+			out = ENVIRON["OUT"] substr(u[i], length(ENVIRON["ROOT"]) + 1) ".txt"
+			printf "" > out
+			if ($5 + 0 > 0) put("rating", sprintf("%.1f", $5))
+			put("year", $6); put("genre", $7); put("developer", $8); put("publisher", $9); put("players", $10); put("desc", $11)
+			close(out)
+		}
+	}' "$TMP.match" "$LBIDX"
+}
 
 # ---- 1. which ROM files, and which system each one belongs to. This mirrors the launcher (xenon-ui scan_dir / resolve_sys):
 # every file below roms/ counts, however deep; its system is the override set with Select (on the file or a parent folder),
@@ -339,23 +377,6 @@ if [ "$SOURCE" = libretro ]; then
 elif [ "$SOURCE" = launchbox ]; then
 	bg curl -sI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$LBIMG/" >"$TMP.code" 2>/dev/null; code=$(cat "$TMP.code" 2>/dev/null)
 	[ "$code" != 000 ] && [ -n "$code" ] || { status nonet 0 "$TOTAL" 0 0; exit 5; }
-	lb_update; rc=$?
-	if [ "$rc" != 0 ]; then
-		if [ "$rc" = 5 ]; then status nonet 0 "$TOTAL" 0 0; else status baddb 0 "$TOTAL" 0 0; fi
-		cleanup; exit "$rc"
-	fi
-	status running 0 "$TOTAL" 0 0 "Matching games"
-	: > "$TMP.want"
-	while IFS="$TAB" read -r d f; do
-		rel=${f#$ROMDIR}; base=${f##*/}
-		[ -n "$(lb_system "$d")" ] || continue
-		[ "$OVERWRITE" != 1 ] && has_art "$rel" && continue
-		name=$(ovr_name "$f"); [ -n "$name" ] || name=$(clean_name "$base")
-		case "$base" in *"(Europe"*|*"(E)"*) reg=eu ;; *"(Japan)"*|*"(J)"*) reg=jp ;; *) reg=us ;; esac
-		printf '%s\t%s\t%s\t%s\n' "$f" "$(lb_system "$d")" "$reg" "$name" >> "$TMP.want"
-	done < "$LIST"
-	: > "$TMP.match"
-	if [ -s "$TMP.want" ]; then lb_match || { status baddb 0 "$TOTAL" 0 0; cleanup; exit 6; }; fi
 else
 	api "/search/autocomplete/mario"
 	case "$code" in
@@ -363,6 +384,35 @@ else
 		200) ;;
 		*) status nonet 0 "$TOTAL" 0 0; exit 5 ;;
 	esac
+fi
+
+META=$(cfg metadata)
+if [ "$SOURCE" = launchbox ] || [ "$META" != 0 ]; then
+	lb_update; rc=$?
+	if [ "$rc" != 0 ] && [ "$SOURCE" = launchbox ]; then          # other sources carry on without metadata
+		if [ "$rc" = 5 ]; then status nonet 0 "$TOTAL" 0 0; else status baddb 0 "$TOTAL" 0 0; fi
+		cleanup; exit "$rc"
+	fi
+	if [ "$rc" = 0 ]; then
+		status running 0 "$TOTAL" 0 0 "Matching games"
+		: > "$TMP.want"
+		while IFS="$TAB" read -r d f; do
+			rel=${f#$ROMDIR}; base=${f##*/}
+			[ -n "$(lb_system "$d")" ] || continue
+			if [ "$OVERWRITE" != 1 ] && has_art "$rel" && { [ "$META" = 0 ] || [ -s "$METADIR$rel.txt" ]; }; then continue; fi
+			name=$(ovr_name "$f"); [ -n "$name" ] || name=$(clean_name "$base")
+			case "$base" in *"(Europe"*|*"(E)"*) reg=eu ;; *"(Japan)"*|*"(J)"*) reg=jp ;; *) reg=us ;; esac
+			printf '%s\t%s\t%s\t%s\n' "$f" "$(lb_system "$d")" "$reg" "$name" >> "$TMP.want"
+		done < "$LIST"
+		: > "$TMP.match"
+		if [ -s "$TMP.want" ]; then
+			if lb_match; then
+				[ "$META" = 0 ] || lb_meta
+			elif [ "$SOURCE" = launchbox ]; then
+				status baddb 0 "$TOTAL" 0 0; cleanup; exit 6
+			fi
+		fi
+	fi
 fi
 
 # ---- 3. one game at a time
