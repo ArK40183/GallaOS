@@ -18,11 +18,23 @@ FLAG=$GDIR/bluetooth
 TAR=$GDIR/bluetooth.tar
 LIB=/var/lib/bluetooth
 RUN=/run/galla
+LOG=/mnt/ROMS/logs/bluetooth.log
 SCAN=$RUN/bt-scan
 PAIRED=$RUN/bt-paired
 mkdir -p "$RUN" 2>/dev/null
 
-ctl() { bluetoothctl "$@" 2>/dev/null; }
+log() {
+	[ -d /mnt/ROMS ] || return 0
+	mkdir -p /mnt/ROMS/logs 2>/dev/null
+	printf '[%s] %s\\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG"
+}
+ctl() {
+	out=$(bluetoothctl "$@" 2>&1)
+	rc=$?
+	[ -n "$out" ] && log "bluetoothctl $* (exit $rc): $out"
+	[ -n "$out" ] && printf '%s\\n' "$out"
+	return "$rc"
+}
 have_hci() { ls /sys/class/bluetooth 2>/dev/null | grep -q '^hci'; }
 running() { pidof bluetoothd >/dev/null 2>&1; }
 powered() { ctl show | grep -q 'Powered: yes'; }
@@ -57,36 +69,77 @@ attach_uart() {
 }
 
 wait_hci() {                                 # the driver may still be loading its firmware
-	for i in $(seq 1 15); do have_hci && return 0; sleep 1; done
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+		have_hci && return 0
+		sleep 1
+	done
 	pidof hciattach >/dev/null 2>&1 || attach_uart
-	for i in $(seq 1 10); do have_hci && return 0; sleep 1; done
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		have_hci && return 0
+		sleep 1
+	done
 	return 1
 }
 
 start_daemon() {
-	running && return 0
-	pidof dbus-daemon >/dev/null 2>&1 || { [ -x /etc/init.d/S30dbus ] && /etc/init.d/S30dbus start >/dev/null 2>&1; }
-	b=$(bluetoothd_bin) || return 1
-	"$b" >/dev/null 2>&1 &
-	for i in 1 2 3 4 5 6 7 8; do ctl list | grep -q '^Controller' && return 0; sleep 1; done
-	running
+	# BlueZ needs the system bus, not merely any dbus-daemon process.
+	if [ ! -S /run/dbus/system_bus_socket ] && [ ! -S /var/run/dbus/system_bus_socket ]; then
+		[ -x /etc/init.d/S30dbus ] && /etc/init.d/S30dbus start >/dev/null 2>&1
+	fi
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		if [ -S /run/dbus/system_bus_socket ] || [ -S /var/run/dbus/system_bus_socket ]; then
+			break
+		fi
+		sleep 1
+	done
+	[ -S /run/dbus/system_bus_socket ] || [ -S /var/run/dbus/system_bus_socket ] || {
+		log "ERROR: D-Bus system bus socket did not appear"
+		return 1
+	}
+	if running; then
+		for i in 1 2 3 4 5 6 7 8 9 10; do
+			ctl list | grep -q '^Controller' && return 0
+			sleep 1
+		done
+		log "ERROR: existing bluetoothd has no controller"
+		return 1
+	fi
+	b=$(bluetoothd_bin) || { log "ERROR: bluetoothd executable not found"; return 1; }
+	"$b" --nodetach >/dev/null 2>&1 &
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		ctl list | grep -q '^Controller' && return 0
+		sleep 1
+	done
+	log "ERROR: bluetoothd started but no controller was exposed"
+	return 1
 }
 
 start() {
+	log "Starting Bluetooth"
 	unblock
-	wait_hci || return 1
+	wait_hci || { log "ERROR: no HCI adapter appeared"; return 1; }
 	unblock                                  # the radio's rfkill entry may only appear with hci0
 	start_daemon || return 1
 	ctl power on >/dev/null
 	ctl pairable on >/dev/null
-	for i in 1 2 3 4 5; do powered && return 0; sleep 1; done
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		powered && { log "Bluetooth adapter powered on"; return 0; }
+		sleep 1
+	done
+	log "ERROR: adapter did not power on"
 	return 1
 }
 
 save() {
 	[ -d "$LIB" ] && [ -d "$GDIR" ] || return 0
-	tar -cf "$TAR.tmp" -C "${LIB%/*}" "${LIB##*/}" 2>/dev/null && mv "$TAR.tmp" "$TAR"
-	rm -f "$TAR.tmp" 2>/dev/null
+	if tar -cf "$TAR.tmp" -C "${LIB%/*}" "${LIB##*/}" 2>/dev/null && [ -s "$TAR.tmp" ]; then
+		mv "$TAR.tmp" "$TAR"
+		log "Saved Bluetooth pairings"
+	else
+		log "ERROR: failed to save Bluetooth pairings"
+		rm -f "$TAR.tmp" 2>/dev/null
+		return 1
+	fi
 	sync
 }
 
@@ -146,8 +199,17 @@ boot)
 restore)
 	running && exit 0                        # never swap the keys under a running bluetoothd
 	if [ -f "$TAR" ]; then
-		rm -rf "$LIB"; mkdir -p "${LIB%/*}"
-		tar -xf "$TAR" -C "${LIB%/*}" 2>/dev/null
+		tmp="${LIB}.restore.$$"
+		rm -rf "$tmp"
+		mkdir -p "$tmp" "${LIB%/*}"
+		if tar -xf "$TAR" -C "$tmp" 2>/dev/null && [ -d "$tmp/${LIB##*/}" ]; then
+			rm -rf "$LIB"
+			mv "$tmp/${LIB##*/}" "$LIB"
+			log "Restored Bluetooth pairings"
+		else
+			log "ERROR: pairing archive is invalid; keeping existing pairings"
+		fi
+		rm -rf "$tmp"
 	fi
 	mkdir -p "$LIB"; chmod 700 "$LIB" 2>/dev/null
 	;;
@@ -171,9 +233,13 @@ pair)
 		# BlueZ drops unpaired devices it has not seen lately. An unknown address still prints "Device <mac> not available",
 		# so look for a Name/Alias line (only a device BlueZ really knows has one), not for a line starting with "Device".
 		ctl info "$2" | grep -Eq '^[[:space:]]*(Name|Alias): ' || ctl --timeout 8 scan on >/dev/null
-		ctl --timeout 30 pair "$2" >/dev/null
+		# Keep the agent and the pair operation in one bluetoothctl process; an agent
+		# registered by a separate one-shot invocation disappears when that process exits.
+		printf 'agent NoInputNoOutput\\ndefault-agent\\npair %s\\nquit\\n' "$2" | bluetoothctl --timeout 35 >/dev/null 2>&1
+		pair_rc=$?
+		log "Pair request for $2 finished (exit $pair_rc)"
 	}
-	is_yes "$2" Paired || exit 3
+	is_yes "$2" Paired || { log "ERROR: pairing failed for $2"; exit 3; }
 	ctl trust "$2" >/dev/null
 	save
 	is_yes "$2" Connected || ctl --timeout 15 connect "$2" >/dev/null
@@ -185,7 +251,10 @@ connect)
 	mac_arg "$2"
 	ctl --timeout 15 connect "$2" >/dev/null
 	ok=5
-	for i in $(seq 1 10); do is_yes "$2" Connected && { ok=0; break; }; sleep 1; done
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		is_yes "$2" Connected && { ok=0; break; }
+		sleep 1
+	done
 	write_paired
 	exit $ok
 	;;

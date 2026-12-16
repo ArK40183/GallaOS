@@ -43,7 +43,7 @@ Configuration > Bluetooth has an on/off switch, the connected device, **Paired d
 
 The frontend exposes Bluetooth under **Configuration > Bluetooth**. It provides an on/off control, connected-device status, a **Paired Devices** list (A connects or disconnects; X forgets), and **Add Device** to scan and pair nearby devices. Pairing is intended for devices that do not require a PIN, such as many gamepads, keyboards, and mice.
 
-The frontend calls `/usr/bin/galla-bluetooth`; the system-side service and BlueZ configuration must be present for these controls to work. The on/off flag and saved pairing data are stored on the ROMS partition as described by the GallaOS runtime implementation.
+The frontend calls `/usr/bin/galla-bluetooth`; the system-side service and BlueZ configuration must be present for these controls to work. Pairing runs a temporary `NoInputNoOutput` agent in the same `bluetoothctl` session as the pair request, which supports Just Works devices without a PIN prompt. Bluetooth service and BlueZ command diagnostics are written to `ROMS:/logs/bluetooth.log`. The on/off flag and saved pairing data are stored on the ROMS partition as described by the GallaOS runtime implementation.
 
 ## Play time
 
