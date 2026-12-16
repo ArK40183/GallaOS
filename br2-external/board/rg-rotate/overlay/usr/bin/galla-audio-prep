@@ -59,6 +59,29 @@ if [ -z "$GALLA_PROC_ASOUND" ] && command -v amixer >/dev/null 2>&1; then
 	while read -r id val; do
 		amixer -c "$card" -q cset numid="$id" "$val" 2>/dev/null && echo "galla-audio-prep: numid=$id -> $val" >&2
 	done
+
+	# Cold boot leaves every gain at 0, which on this codec is MUTE (the dB scale starts at -94.5 dB), and the output
+	# "Function" gates off (they end in neither Mute nor Switch, so the loop above skips them). With the gates off the
+	# speaker/headphone paths never power up (dmesg shows only ear/hp path events); with the gains at 0 even a powered
+	# path is silent. Set both explicitly. Values are the codec's 0 dB points, kept moderate so nothing clips.
+	cs() { amixer -c "$card" -q cset name="$1" "$2" 2>/dev/null && echo "galla-audio-prep: $1 = $2" >&2; }
+	cs "Speaker Function" on
+	cs "HeadPhone Function" on
+	cs "DAC Gain DAC Playback Volume" 3
+	cs "SPKL Gain SPKL Playback Volume" 6
+	cs "HPL Gain HPL Playback Volume" 8
+	cs "HPR Gain HPR Playback Volume" 8
+	cs "VBC DAC0 DG Set" 63,63
+	cs "VBC DAC0 DSP MDG Set" 4096,4096
+	cs "VBC DAC0 AUD MDG Set" 4096,4096
+	cs "VBC DAC0 AUD23 MDG Set" 4096,4096
+	# optional per-device tweaks without a rebuild: one "Control Name=value" per line in ROMS:/galla/audio-mixer.txt
+	if [ -r /mnt/ROMS/galla/audio-mixer.txt ]; then
+		while IFS='=' read -r k v; do
+			case "$k" in ''|\#*) continue ;; esac
+			cs "$k" "$v"
+		done < /mnt/ROMS/galla/audio-mixer.txt
+	fi
 fi
 
 echo "galla-audio-prep: card $card, playback pcm $pcm" >&2
