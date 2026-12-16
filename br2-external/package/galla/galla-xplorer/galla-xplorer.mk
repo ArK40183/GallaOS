@@ -1,6 +1,6 @@
-# Apps live in their own repository (GallaOS-Ketchup); Buildroot clones it and builds Galla Xplorer from the xplorer/ folder.
+# Apps live in their own repository (GallaOS-Argon); Buildroot clones it and builds Galla Xplorer from the xplorer/ folder.
 GALLA_XPLORER_VERSION = main
-GALLA_XPLORER_SITE = https://github.com/GallaOS/GallaOS-Ketchup.git
+GALLA_XPLORER_SITE = https://github.com/GallaOS/GallaOS-Argon.git
 GALLA_XPLORER_SITE_METHOD = git
 GALLA_XPLORER_GIT_SUBMODULES = NO
 GALLA_XPLORER_DEPENDENCIES = sdl2
