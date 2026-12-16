@@ -26,13 +26,13 @@ mkdir -p "$RUN" 2>/dev/null
 log() {
 	[ -d /mnt/ROMS ] || return 0
 	mkdir -p /mnt/ROMS/logs 2>/dev/null
-	printf '[%s] %s\\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG"
+	printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG"
 }
 ctl() {
 	out=$(bluetoothctl "$@" 2>&1)
 	rc=$?
 	[ -n "$out" ] && log "bluetoothctl $* (exit $rc): $out"
-	[ -n "$out" ] && printf '%s\\n' "$out"
+	[ -n "$out" ] && printf '%s\n' "$out"
 	return "$rc"
 }
 have_hci() { ls /sys/class/bluetooth 2>/dev/null | grep -q '^hci'; }
@@ -155,6 +155,31 @@ dev_line() {
 
 all_macs() { ctl devices | awk '/^Device /{ print $2 }'; }
 
+# One discovery round of $1 seconds. A refused start (adapter still settling, "NotReady") is retried instead of being
+# ignored, which used to leave the list empty; "InProgress" means someone else is already discovering, so just wait.
+scan_round() {
+	n=0
+	while [ "$n" -lt 4 ]; do
+		out=$(ctl --timeout "$1" scan on)
+		case "$out" in
+			*InProgress*) sleep "$1"; return 0 ;;
+			*"Failed to start discovery"*|*NotReady*|*"not ready"*|*"No default controller"*)
+				n=$((n + 1)); ctl power on >/dev/null; sleep 1 ;;
+			*) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+# Unpaired devices BlueZ has seen, as mac<TAB>paired<TAB>connected<TAB>name; $1 = "named" keeps only those with a real name,
+# "unnamed" only those whose name has not arrived yet (BR/EDR names come after the inquiry, LE names with a scan response).
+scan_devices() {
+	for m in $(all_macs); do dev_line "$m"; done | awk -F'\t' -v want="$1" '
+		$2 != 0 { next }
+		{ bare = ($4 == "" || $4 ~ /^([0-9A-Fa-f][0-9A-Fa-f][-:]){5}[0-9A-Fa-f][0-9A-Fa-f]$/) }
+		(want == "named" && !bare) || (want == "unnamed" && bare)'
+}
+
 # write the paired devices, connected ones first
 write_paired() {
 	for m in $(all_macs); do dev_line "$m"; done | awk -F'\t' '$2 == 1' | sort -t"$(printf '\t')" -k3,3r -k4,4 > "$PAIRED.tmp"
@@ -218,9 +243,12 @@ save)
 	;;
 scan)
 	running && powered || exit 1
-	ctl --timeout 10 scan on >/dev/null
-	for m in $(all_macs); do dev_line "$m"; done | awk -F'\t' '
-		$2 == 0 && $4 != "" && $4 !~ /^([0-9A-Fa-f][0-9A-Fa-f][-:]){5}[0-9A-Fa-f][0-9A-Fa-f]$/' | sort -t"$(printf '\t')" -k4,4 > "$SCAN.tmp"
+	ctl scan off >/dev/null 2>&1             # drop any half-finished discovery before starting a clean one
+	# A BR/EDR inquiry needs about 10 s per cycle and BlueZ interleaves it with the LE scan, so a 10 s scan often saw
+	# nothing. Scan 14 s, then give devices whose name has not arrived yet one more short round.
+	scan_round 14 || log "ERROR: discovery would not start"
+	[ -n "$(scan_devices unnamed)" ] && scan_round 6
+	scan_devices named | sort -t"$(printf '\t')" -k4,4 > "$SCAN.tmp"
 	mv "$SCAN.tmp" "$SCAN"
 	;;
 list)
@@ -233,11 +261,25 @@ pair)
 		# BlueZ drops unpaired devices it has not seen lately. An unknown address still prints "Device <mac> not available",
 		# so look for a Name/Alias line (only a device BlueZ really knows has one), not for a line starting with "Device".
 		ctl info "$2" | grep -Eq '^[[:space:]]*(Name|Alias): ' || ctl --timeout 8 scan on >/dev/null
-		# Keep the agent and the pair operation in one bluetoothctl process; an agent
-		# registered by a separate one-shot invocation disappears when that process exits.
-		printf 'agent NoInputNoOutput\\ndefault-agent\\npair %s\\nquit\\n' "$2" | bluetoothctl --timeout 35 >/dev/null 2>&1
+		# The agent, "pairable on" and the pair command share one bluetoothctl process (an agent registered by a one-shot
+		# invocation disappears when it exits), which is kept open until the device shows Paired or 30 s have passed.
+		# The commands used to be sent as ONE line with literal "\\n" in it, so BlueZ never saw a pair command at all.
+		{
+			printf 'agent NoInputNoOutput\n'; sleep 1
+			printf 'default-agent\n'
+			printf 'pairable on\n'
+			printf 'trust %s\n' "$2"
+			printf 'pair %s\n' "$2"
+			i=0
+			while [ "$i" -lt 30 ]; do
+				sleep 1
+				bluetoothctl info "$2" 2>/dev/null | grep -q 'Paired: yes' && break
+				i=$((i + 1))
+			done
+			sleep 1; printf 'quit\n'
+		} | bluetoothctl --timeout 45 > "$RUN/bt-pair.out" 2>&1
 		pair_rc=$?
-		log "Pair request for $2 finished (exit $pair_rc)"
+		log "Pair request for $2 finished (exit $pair_rc): $(tr -d '\r' < "$RUN/bt-pair.out" 2>/dev/null | tail -n 8 | tr '\n' ' ')"
 	}
 	is_yes "$2" Paired || { log "ERROR: pairing failed for $2"; exit 3; }
 	ctl trust "$2" >/dev/null
