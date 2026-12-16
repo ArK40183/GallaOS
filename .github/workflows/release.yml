@@ -184,6 +184,21 @@ jobs:
           printf '%s\n' "$GALLA_VERSION" > br2-external/board/rg-rotate/overlay/etc/galla-version
           echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
 
+      # Resolve each component's main once, so the build and the changelog agree on what shipped.
+      - name: Pin component repositories
+        run: |
+          set -euo pipefail
+          pins=""
+          : > components.txt
+          for entry in XENON_UI:GallaOS-Xenon GALLIUM:GallaOS-Gallium GALLA_XPLORER:GallaOS-Argon; do
+            var="${entry%%:*}" repo="${entry#*:}"
+            sha="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY_OWNER}/${repo}.git" refs/heads/main | cut -f1)"
+            [[ -n "$sha" ]] || { echo "::error::cannot resolve ${repo} main"; exit 1; }
+            echo "$repo $sha" >> components.txt
+            pins+=" ${var}_VERSION=${sha}"
+          done
+          echo "COMPONENT_PINS=$pins" >> "$GITHUB_ENV"
+
       - name: Build
         id: build
         run: |
@@ -191,7 +206,7 @@ jobs:
           # The runner image exports ANDROID_NDK_* pointing at /usr/local/lib/android, which "Free disk space" deleted.
           # libretro/mame's Makefile.libretro sees the variable, checks the path and stops ("path ... does not exist!").
           unset ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK ANDROID_NDK_LATEST_HOME
-          make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" -j"$(nproc)"
+          make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" $COMPONENT_PINS -j"$(nproc)"
 
       - name: Compiler cache stats
         if: always() && steps.build.conclusion != 'skipped'
@@ -237,6 +252,8 @@ jobs:
           # The asset must be named exactly update.tar: galla-update looks it up by that name.
           bash scripts/make-update.sh out/images release-assets/update.tar "$GALLA_VERSION"
 
+          cp components.txt release-assets/components.txt
+
           (cd release-assets && sha256sum -- * > SHA256SUMS)
           ls -lh release-assets
 
@@ -276,13 +293,15 @@ jobs:
           path: release-assets
 
       - name: Prepare release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test -s "release-assets/GallaOS-rg-rotate-${RELEASE_TAG}.img.gz"
           test -s release-assets/SHA256SUMS
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
 
-          # Changelog: every commit since the previous tag (release or pre-release), newest first.
+          # Changelog: every repository's commits since the previous tag (release or pre-release), newest first.
           prev="$(git describe --tags --abbrev=0 --exclude "$RELEASE_TAG" "$GITHUB_SHA" 2>/dev/null || true)"
           if [[ -n "$prev" ]]; then
             range="${prev}..${GITHUB_SHA}"
@@ -291,8 +310,32 @@ jobs:
             range="$GITHUB_SHA"
             full=""
           fi
-          CHANGELOG="$(git log --no-merges --max-count=100 --pretty='format:- %s (%h)' "$range")"
-          [[ -n "$CHANGELOG" ]] || CHANGELOG="- No changes since ${prev:-the start of the project}."
+          # commits <repo name> <git dir> <log range and limits...>
+          commits() {
+            local name="$1" dir="$2" log
+            shift 2
+            log="$(git -C "$dir" log --no-merges --max-count=100 --pretty="format:- %s ([%h](https://github.com/${GITHUB_REPOSITORY_OWNER}/${name}/commit/%H))" "$@")"
+            printf '### %s\n\n%s\n\n' "$name" "${log:-- No changes.}"
+          }
+          CHANGELOG="$(commits "${GITHUB_REPOSITORY#*/}" . "$range")"
+
+          # The previous release's components.txt gives exact ranges; releases without one fall back to the tag's date.
+          old="$RUNNER_TEMP/previous"
+          mkdir -p "$old"
+          [[ -z "$prev" ]] || gh release download "$prev" -R "$GITHUB_REPOSITORY" -p components.txt -D "$old" || true
+          while read -r repo sha; do
+            dir="$RUNNER_TEMP/$repo"
+            git clone --quiet --filter=blob:none --no-checkout "https://github.com/${GITHUB_REPOSITORY_OWNER}/${repo}.git" "$dir"
+            last="$(awk -v r="$repo" '$1 == r { print $2 }' "$old/components.txt" 2>/dev/null || true)"
+            if [[ -n "$last" ]] && git -C "$dir" cat-file -e "${last}^{commit}" 2>/dev/null; then
+              args=("${last}..${sha}")
+            elif [[ -n "$prev" ]]; then
+              args=(--since="$(git log -1 --format=%cI "$prev")" "$sha")
+            else
+              args=("$sha")
+            fi
+            CHANGELOG+=$'\n\n'"$(commits "$repo" "$dir" "${args[@]}")"
+          done < release-assets/components.txt
 
           cat > RELEASE_NOTES.md <<EOF
           # GallaOS ${GALLA_VERSION}
