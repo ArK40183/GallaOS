@@ -258,7 +258,7 @@ lb_match() {
 
 has_art() { for e in png jpg jpeg; do [ -s "$ARTDIR$1.$e" ] && return 0; done; return 1; }
 
-# ---- 1. which ROM files, and which system each one belongs to. This mirrors the launcher (mustard-ui scan_dir / resolve_sys):
+# ---- 1. which ROM files, and which system each one belongs to. This mirrors the launcher (xenon-ui scan_dir / resolve_sys):
 # every file below roms/ counts, however deep; its system is the override set with Select (on the file or a parent folder),
 # else the innermost folder named after a system dir or tag (any case), else its extension (.zip proves nothing).
 # $LIST lines: system dir <TAB> ROM path ("-" when the launcher could not place it: only SteamGridDB scrapes those).
