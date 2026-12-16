@@ -26,13 +26,13 @@ mkdir -p "$RUN" 2>/dev/null
 log() {
 	[ -d /mnt/ROMS ] || return 0
 	mkdir -p /mnt/ROMS/logs 2>/dev/null
-	printf '[%s] %s\\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG"
+	printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG"
 }
 ctl() {
 	out=$(bluetoothctl "$@" 2>&1)
 	rc=$?
 	[ -n "$out" ] && log "bluetoothctl $* (exit $rc): $out"
-	[ -n "$out" ] && printf '%s\\n' "$out"
+	[ -n "$out" ] && printf '%s\n' "$out"
 	return "$rc"
 }
 have_hci() { ls /sys/class/bluetooth 2>/dev/null | grep -q '^hci'; }
@@ -261,11 +261,25 @@ pair)
 		# BlueZ drops unpaired devices it has not seen lately. An unknown address still prints "Device <mac> not available",
 		# so look for a Name/Alias line (only a device BlueZ really knows has one), not for a line starting with "Device".
 		ctl info "$2" | grep -Eq '^[[:space:]]*(Name|Alias): ' || ctl --timeout 8 scan on >/dev/null
-		# Keep the agent and the pair operation in one bluetoothctl process; an agent
-		# registered by a separate one-shot invocation disappears when that process exits.
-		printf 'agent NoInputNoOutput\\ndefault-agent\\npair %s\\nquit\\n' "$2" | bluetoothctl --timeout 35 >/dev/null 2>&1
+		# The agent, "pairable on" and the pair command share one bluetoothctl process (an agent registered by a one-shot
+		# invocation disappears when it exits), which is kept open until the device shows Paired or 30 s have passed.
+		# The commands used to be sent as ONE line with literal "\\n" in it, so BlueZ never saw a pair command at all.
+		{
+			printf 'agent NoInputNoOutput\n'; sleep 1
+			printf 'default-agent\n'
+			printf 'pairable on\n'
+			printf 'trust %s\n' "$2"
+			printf 'pair %s\n' "$2"
+			i=0
+			while [ "$i" -lt 30 ]; do
+				sleep 1
+				bluetoothctl info "$2" 2>/dev/null | grep -q 'Paired: yes' && break
+				i=$((i + 1))
+			done
+			sleep 1; printf 'quit\n'
+		} | bluetoothctl --timeout 45 > "$RUN/bt-pair.out" 2>&1
 		pair_rc=$?
-		log "Pair request for $2 finished (exit $pair_rc)"
+		log "Pair request for $2 finished (exit $pair_rc): $(tr -d '\r' < "$RUN/bt-pair.out" 2>/dev/null | tail -n 8 | tr '\n' ' ')"
 	}
 	is_yes "$2" Paired || { log "ERROR: pairing failed for $2"; exit 3; }
 	ctl trust "$2" >/dev/null
